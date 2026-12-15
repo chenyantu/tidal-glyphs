@@ -30,7 +30,7 @@ main {
 #sea {
   background:
     linear-gradient(#01112577, transparent 35%, transparent 62%, #00132990 86%, #011326c4),
-    url(assets/sea.jpg) center center/100% 100%;
+    url(assets/sea.jpg) center 42% / cover;
   transition: filter 1.5s;
 }
 #sky {
@@ -377,11 +377,16 @@ dialog[open],
     translate: -7px;
   }
 }
+@media (min-aspect-ratio: 1/1) and (max-aspect-ratio: 3/2) {
+  #sea {
+    background-position: center, 26% center;
+  }
+}
 @media (max-aspect-ratio: 1/1) {
   #sea {
     background:
       linear-gradient(transparent 54%, #02112770 76%, #00162c33),
-      url(assets/portrait.jpg) center / 100% 100%;
+      url(assets/portrait.jpg) center 42% / cover;
   }
   header {
     top: max(20px, env(safe-area-inset-top));
