@@ -46,9 +46,7 @@ const shapes = {
   O: 'M0 -21C-22 -21 -22 21 0 21C22 21 22 -21 0 -21Z',
   X: 'M-15 -21L15 21M15 -21L-15 21',
 };
-function half(ch, side, x, y, s = 1) {
-  return pos(x, y, `<g clip-path="url(#${side})">${path(shapes[ch], ivory, 5.5)}</g>`, 0, s);
-}
+
 // Atlas coordinates and horizontal centre of each wool patch, in source pixels.
 // A clipped viewport avoids separate downloads and keeps the soft fringe intact.
 const birds = [
@@ -159,140 +157,240 @@ const owls = {
     else if (Math.abs(a[i] - 480) < 28) a[i] = 480;
   },
 };
-function grid(x, y, step, letters, light = -1) {
-  return pos(
-    x,
-    y,
-    each(9, (i) => {
-      const u = ((i % 3) - 1) * step,
-        v = (Math.floor(i / 3) - 1) * step;
-      return light < 0
-        ? label(u, v, letters[i], step * 0.8)
-        : box(
-            u - step * 0.42,
-            v - step * 0.42,
-            step * 0.84,
-            step * 0.84,
-            4,
-            light === i ? gold : '#744025',
-            '#ac7552',
-          ) + (light === i ? disc(u, v, 32, 'url(#light)') + disc(u, v, 6, '#fffbea') : '');
-    }),
-  );
-}
+// A pull changes the lantern itself and its immediate neighbours.
+const lanternPattern = [1, 0, 1, 0, 1];
 const lamps = {
-  title: '三盏航灯',
+  title: '星月航灯',
   code: 'RED',
   keys: 'ADEGILORT',
   meaning: '一抹红',
   phrase: 'a flash of red',
   sender: '松鼠灯匠',
-  story: '松鼠挨个点亮航灯。第三盏灯下，芦苇丛里闪过一抹红。\n“等等，那不是火！”',
-  aside: '嘘，芦苇丛里有什么在动。',
-  instruction: '转动灯盘，让边缘的星星朝上',
+  story: '三盏星灯同时亮了。最后一盏灯下，芦苇丛里闪过一抹红。\n“等等，那不是火！”',
+  aside: '月亮喜欢睡在黑暗里。灯绳还偷偷打了结！',
+  instruction: '拉灯绳，让星灯亮、月灯暗',
+  pending: '先让星灯全亮，月灯全暗',
+  prompt(a) {
+    return this.solved(a) ? '从左到右读三盏星灯投下的字' : this.instruction;
+  },
   hints: [
-    '轻点灯盘，转动的是整块玻璃。',
-    '把每盏灯边缘的金星转到正上方的三角下。',
-    '对照下方字母表，依次读出左、中、右三盏灯亮起的格子。',
+    '灯帽上有星星或月牙。拉一根绳，留意左右两边。',
+    '每次都会改变这盏灯和相邻的灯。边上的灯只有一个邻居。',
+    '重置后，从左数依次拉第 1、3、4 根绳。读出三盏星灯投下的字。',
   ],
-  init: () => [1, 3, 2],
+  init: () => [0, 0, 1, 0, 0],
+  solved: (a) => a.every((v, i) => v === lanternPattern[i]),
+  tap(a, i) {
+    for (let j = 0; j < 5; j++) if (Math.abs(i - j) <= 1) a[j] ^= 1;
+  },
   draw(a) {
+    const ready = this.solved(a);
+    const rope = 'M34 22 Q480 95 926 22';
     return (
-      path('M70 4Q480 86 890 4', ink, 5) +
-      each(3, (i) => {
-        const x = 480 + (i - 1) * 286,
-          y = 171;
+      `<defs>
+ <linearGradient id="lantern" x2="0" y2="1"><stop stop-color="#ffe39a"/><stop offset=".49" stop-color="#fff9cc"/><stop offset="1" stop-color="#ef872f"/></linearGradient>
+ <linearGradient id="pool" x2="0" y2="1"><stop stop-color="#ffd977" stop-opacity=".68"/><stop offset="1" stop-color="#ffef95" stop-opacity=".08"/></linearGradient>
+ </defs>` +
+      path(rope, ink, 11) +
+      path(rope, brass, 3) +
+      each(5, (i) => {
+        const x = 106 + 187 * i,
+          y = 168 - 8 * (i - 2) ** 2,
+          on = a[i],
+          sun = lanternPattern[i];
+        const symbol = sun
+          ? star(0, 0, 1.95, ivory)
+          : disc(0, 0, 17, ivory) + disc(8, -6, 15, '#413226');
+        const glass = path(
+          'M-44 -30Q-70 20 -43 72H43Q70 20 44 -30Z',
+          '#803610',
+          5,
+          on ? 'url(#lantern)' : '#363b42',
+        );
+        const flame = on
+          ? path('M-2 -11C-3 2 -34 31 -8 45Q17 54 18 27Q16 15 -2 -11Z', '#faa23f', 3, '#fffce7')
+          : path('M-26 48Q0 28 26 48M0 38V23', brass, 5);
+        const cap =
+          path('M-70 -31L-43 -56H43L70 -31Z', '#512510', 5, 'url(#leather)') +
+          box(-72, -36, 144, 13, 5, '#b36c32', '#532b14') +
+          box(-58, 69, 116, 22, 9, 'url(#leather)', '#532b14');
+        const cord =
+          path('M0 91V141', ink, 7) +
+          path('M0 91V141', gold, 3) +
+          disc(0, 149, 15, '#9f4120', gold, 4) +
+          path('M-7 164L-14 188H14L7 164Z', '#76321b', 3, '#d7622d');
         return pos(
           x,
           y,
-          path('M0 -147V-115M-22 -115H22', ink, 7) +
-            disc(0, 0, 116, ink, gold, 3) +
-            disc(0, 0, 104, 'url(#glass)', brass) +
-            path('M-10 -112H10L0 -100Z', gold, 1, gold) +
+          path('M0 -108V-55', ink, 7) +
+            (on
+              ? disc(0, 15, 128, 'url(#light)') +
+                path('M-31 87L-81 ' + (427 - y) + 'H81L31 87Z', 'none', 0, 'url(#pool)')
+              : '') +
             control(
               i,
-              '转动第' + (i + 1) + '盏灯',
-              pos(
-                0,
-                0,
-                disc(0, 0, 101, 'transparent') +
-                  grid(0, 0, 40, this.keys, this.keys.indexOf(this.code[i])) +
-                  star(0, -82, 1.22) +
-                  each(3, (j) => pos(0, 0, disc(0, -83, 4, brass), 90 * (j + 1))),
-                90 * a[i],
-              ),
+              (sun ? '星灯' : '月灯') + (i + 1) + (on ? '，亮' : '，暗'),
+              `<g class="pendant">${glass + flame + cap + disc(0, -68, 30, '#413226', gold, 4) + pos(0, -68, symbol) + cord}</g>` +
+                box(-88, -92, 176, 298, 15, 'transparent', 'none'),
             ) +
-            path('M0 118V137M-4 141L0 130L4 141L0 156Z', gold, 2, ink),
+            (on
+              ? pos(
+                  0,
+                  420 - y,
+                  disc(0, 0, 58, 'url(#light)') +
+                    (ready
+                      ? disc(0, 0, 41, ink, gold, 3) + label(0, 1, this.code[i / 2], 55)
+                      : path('M-45 -6Q-25 -11 -8 -6T30 -6M-22 6H44', ivory, 4)),
+                )
+              : ''),
         );
-      }) +
-      pos(480, 400, box(-65, -64, 130, 128, 12) + grid(0, 0, 38, this.keys))
+      })
     );
   },
-  tap(a, i) {
-    a[i] = mod(a[i] + 1, 4);
-  },
 };
-const mirrors = {
-  title: '错位的海',
+
+// A brass lens reveals one continuous trail among bird prints and hooves.
+const pawTrail = [
+  [115, 270],
+  [161, 302],
+  [207, 323],
+  [266, 332],
+  [322, 302],
+  [342, 250],
+  [358, 194],
+  [390, 148],
+  [444, 118],
+  [502, 110],
+  [563, 118],
+  [624, 133],
+  [682, 152],
+  [734, 184],
+  [776, 229],
+  [758, 277],
+  [708, 311],
+  [649, 329],
+  [586, 339],
+  [526, 345],
+  [471, 370],
+];
+const clues = [3, 12, 19];
+const foxPrint =
+  disc(0, 5, 8, '#7b2d18') + each(4, (j) => disc((j - 1.5) * 7, [-3, -9, -9, -3][j], 3.4, '#7b2d18'));
+function track(points, type) {
+  return points
+    .map(([x, y], i) => {
+      const [nx, ny] = points[i + 1] || [x - 35, y + 18];
+      const n = type === 0 ? clues.indexOf(i) : -1;
+      if (n >= 0) return disc(x, y, 36, '#5e2c19', '#ffe6a3', 4) + label(x, y, trail.code[n], 48);
+      const mark =
+        type === 0
+          ? foxPrint
+          : type === 1
+            ? path('M0 12V-11M-10 -5L0 3L10 -5', '#556653', 4)
+            : path('M-6 -8Q-13 0 -5 9M6 -8Q13 0 5 9', '#465566', 6);
+      return pos(
+        x,
+        y + (i % 2 ? 5 : -5),
+        mark,
+        90 + (Math.atan2(ny - y, nx - x) * 180) / Math.PI,
+        1.24,
+      );
+    })
+    .join('');
+}
+function explore(a, x, y) {
+  a.x = Math.min(837, Math.max(119, x));
+  a.y = Math.min(383, Math.max(101, y));
+  clues.forEach((k, j) => {
+    const [u, v] = pawTrail[k];
+    if (Math.hypot(a.x - u, a.y - v) <= 62) a.found |= 1 << j;
+  });
+}
+const trail = {
+  title: '雾中足迹',
   code: 'FOX',
   keys: 'ACFILORTX',
   meaning: '一只红狐狸',
   phrase: 'a red fox',
   sender: '红狐狸',
-  story: '水面静下来，映出一只红狐狸。它低头嗅了嗅信封。\n“我见过这种小脚印。快，去礁石后面看看！”',
-  aside: '水里的我，怎么少了半截尾巴？',
-  instruction: '轻点两块倒影，交换它们的位置',
-  hints: [
-    '上半片天空不动，下面三片海水可以互换。',
-    '沿着分界线，先接好两侧的星座线。',
-    '从左到右读三个完整的字母。中间一块的两道弧线能围成一个圈。',
-  ],
-  init: () => [1, 2, 0, -1],
-  draw(a) {
-    return each(3, (i) => {
-      const pane = (n, lower) => {
-        const k = lower ? 1 : -1,
-          d = [55, 84, 69][n];
-        return (
-          box(
-            -120,
-            lower ? 0 : -166,
-            240,
-            166,
-            12,
-            'url(#glass)',
-            lower && a[3] === i ? ivory : brass,
-          ) +
-          each(2, (j) => {
-            const s = j ? 1 : -1;
-            return (
-              path(`M${s * d} 0L${s * (d - 16)} ${k * 61}L${s * 90} ${k * 89}`, gold, 2) +
-              star(s * 90, k * 89) +
-              disc(s * (d - 16), k * 61, 4, gold)
-            );
-          }) +
-          half(this.code[n], lower ? 'lower' : 'upper', 0, 0, 2.5) +
-          (lower ? path('M-48 120Q-25 114 -5 120T38 120M-22 132H22', brass, 3) : star(0, -119, 1.5))
-        );
-      };
-      return pos(
-        480 + (i - 1) * 272,
-        240,
-        pane(i, false) +
-          control(i, '倒影 ' + (i + 1), pos(0, a[3] === i ? 19 : 2, pane(a[i], true))) +
-          path('M-126 0H126', '#fee4ad99', 2),
-      );
-    });
+  story: '雾散开，岸边露出一只红狐狸。它低头嗅了嗅信封。\n“我见过这种小脚印。快，去礁石后面看看！”',
+  aside: '四个小趾头，一块软肉垫。别跟着水鸟跑啦。',
+  instruction: '拖动放大镜，沿小爪印找三枚印章',
+  pending: '用镜片找到三枚爪印章',
+  prompt(a) {
+    return this.solved(a) ? '雾散了，读出下方三枚印章' : this.instruction;
   },
-  tap(a, i) {
-    if (a[3] === -1) a[3] = i;
-    else {
-      const j = a[3];
-      [a[i], a[j]] = [a[j], a[i]];
-      a[3] = -1;
-    }
+  hints: [
+    '从左侧红围巾出发。找四个脚趾的爪印，鸟脚印和蹄印会带错路。',
+    '可以拖动或轻点雾面。印章一旦进入镜片中心，就会印在地图上，顺序也会记下来。',
+    '先沿爪印到左下，再往右上走，最后沿右岸折回下方中央。按底部印章的顺序读字母。',
+  ],
+  init: () => ({ x: 142, y: 280, found: 0 }),
+  solved: (a) => a.found === 7,
+  explore,
+  tap(a) {
+    explore(a, a.x + 44 > 837 ? 119 : a.x + 44, a.y);
+  },
+  draw(a) {
+    const bird = range(14).map((i) => [135 + 49 * i, 128 + i * 18 + 34 * Math.sin(i * 0.65)]);
+    const deer = range(13).map((i) => [160 + 51 * i, 370 - i * 22 + 17 * Math.cos(i * 0.7)]);
+    const seam = 'M83 53 H874 Q908 53 908 85 V397Q908 430 874 430H83Q51 430 51 397V85Q51 53 83 53Z';
+    const ripples = each(14, (j) =>
+      pos(
+        95 + ((j * 131) % 720),
+        90 + ((j * 83) % 310),
+        path('M0 0q11 -9 22 0t22 0t22 0', '#70908c', 3),
+      ),
+    );
+    return (
+      `<defs>
+ <clipPath id="lens"><circle id="aperture" cx="${a.x}" cy="${a.y}" r="113"/></clipPath>
+ <linearGradient id="mist" x2=".3" y2="1"><stop stop-color="#537477"/><stop offset="1" stop-color="#213e48"/></linearGradient>
+ <radialGradient id="paper"><stop stop-color="#fff1bc"/><stop offset="1" stop-color="#e5b77a"/></radialGradient>
+ </defs>` +
+      path(seam, ink, 19, 'url(#mist)') +
+      path(seam, gold, 4) +
+      ripples +
+      each(7, (j) => pos(137 + j * 110, 140 + ((j * 53) % 212), star(0, 0, 0.8, '#f4db98'))) +
+      `<g id="charted" ${this.solved(a) ? '' : 'clip-path="url(#lens)"'}>` +
+      path(seam, gold, 4, 'url(#paper)') +
+      track(bird, 1) +
+      track(deer, 2) +
+      track(pawTrail, 0) +
+      '</g>' +
+      pos(
+        80,
+        257,
+        path('M-14 -29Q19 -24 35 -11L25 7L5 1L0 33L-23 23L-12 0Z', '#632712', 3, '#cf492d') +
+          path('M-19 16L0 22M23 -13L15 2', '#ffcc79', 5),
+      ) +
+      each(3, (j) =>
+        pos(
+          375 + 105 * j,
+          425,
+          disc(0, 0, 44, ink, gold, 4) +
+            `<g id="stamp${j}">${(a.found >> j) & 1 ? label(0, 0, this.code[j], 52) : star(0, 0, 1.4, brass)}</g>`,
+        ),
+      ) +
+      control(
+        0,
+        '追踪爪印，可用方向键移动镜片',
+        box(43, 42, 875, 399, 32, 'transparent', 'none') +
+          `<g id="scope" transform="translate(${a.x} ${a.y})" ${this.solved(a) ? 'visibility="hidden"' : ''}>` +
+          path('M78 78L128 128', ink, 35) +
+          path('M78 78L136 136', brass, 23) +
+          path('M93 98L126 131', '#723318', 16) +
+          disc(0, 0, 114, 'none', ink, 18) +
+          disc(0, 0, 114, 'none', gold, 10) +
+          disc(0, 0, 105, 'none', brass, 3) +
+          path('M-87 -33Q-73 -78 -21 -92', '#fff6da', 8) +
+          '</g>',
+        true,
+      )
+    );
   },
 };
+
 const orbit = {
   title: '星轨',
   code: 'LED',
@@ -371,26 +469,41 @@ const orbit = {
     a[i] = mod(a[i] + 1, 8);
   },
 };
-function whaleArt() {
-  return (
+// The whale calls, the shells answer in reverse. Timers only present the call.
+const songs = [
+  [1, 4, 2],
+  [3, 0, 2, 4],
+];
+const pitches = [0, 3, 5, 7, 10];
+const shellColors = ['#c4633c', '#447c7a', '#a4484d', '#53608b', '#99703d'];
+function shell(i) {
+  const outline =
+    'M-14 46 Q-58 18 -62 -13 Q-65 -33 -47 -34 Q-42 -53 -23 -47 Q-5 -68 13 -51 Q33 -56 41 -37 Q64 -37 62 -14 Q62 10 14 46Z';
+  const ribs = each(5, (j) =>
     path(
-      'M-209 -14C-199 -82 -108 -107 -46 -82S68 -7 133 -33Q147 -76 191 -80L179 -41Q201 -43 226 -30Q198 5 156 -5C92 90 -124 117 -195 37Q-213 16 -209 -14Z',
-      gold,
-      3,
-      '#387284',
-    ) +
-    path('M-207 4Q-60 57 107 2Q-40 96 -178 45Q-193 40 -207 4', '#f0d7a9', 2, '#e2cfa2') +
-    each(12, (j) => pos(-182 + 17 * j, 17 + 1.9 * j, path('M0 0L18 31', '#9d977b', 2))) +
-    path('M-56 5Q-49 54 42 83Q5 45 2 8', gold, 3, '#28536b') +
-    disc(-141, -20, 9, ink, gold) +
-    disc(-144, -23, 3, ivory) +
-    each(11, (j) => star(-120 + j * 22, -52 + Math.sin(j * 0.4) * 18, 0.32 + (j % 3) * 0.15)) +
-    path('M-71 -96Q-80 -120 -106 -112M-67 -95Q-67 -126 -37 -122', brass, 4) +
-    star(-33, -122, 0.8)
+      'M' +
+        (j - 2) * 4 +
+        ' 37Q' +
+        (j - 2) * 15 +
+        ' 2 ' +
+        (j - 2) * 23 +
+        ' ' +
+        (-43 + Math.abs(j - 2) * 7),
+      '#ffe4a8',
+      3.5,
+    ),
+  );
+  return (
+    disc(0, 0, 82, 'url(#light)').replace('<circle', '<circle class="halo"') +
+    path(outline, ink, 10, shellColors[i]) +
+    path(outline, ivory, 3) +
+    ribs +
+    box(-19, 38, 38, 11, 4, '#b27645', ivory) +
+    each(i + 1, (j) => disc((j - i / 2) * 16, 76, 5.2, ivory))
   );
 }
 const whale = {
-  title: '鲸落星河',
+  title: '鲸歌回声',
   code: 'FOUR',
   keys: 'ABEFORSTU',
   meaning: '四双耳朵',
@@ -398,58 +511,132 @@ const whale = {
   sender: '小蓝鲸',
   story:
     '蓝鲸驮着大家渡海。狐狸数了三遍。明明有四双耳朵，怎么只剩三双了？\n“还有我！”围巾里钻出第四双。',
-  aside: '背上有个小家伙，一直在给我挠痒。',
-  instruction: '轻点画片上下两端，拼回完整的鲸',
+  aside: '我唱最后一个音，你就从那个音开始。',
+  instruction: '点播放听鲸歌，倒着敲响贝壳',
+  pending: '先完成两段回声',
   hints: [
-    '每条画片都可以独立上移或下移。',
-    '接上鲸背和腹部的轮廓，再看两侧金色箭头指向哪里。',
-    '读出箭头之间四个圆环里的字母，从左到右排列。',
+    '点上方的播放键，记住贝壳亮起的顺序。关掉声音也能玩，圆点表示从左数第几枚。',
+    '从最后亮的贝壳往前敲。第一段是三声，第二段是四声。点播放可以重听当前段。',
+    '从左往右数，第一段依次敲 3、5、2，第二段敲 5、3、1、4。两段各送你两个字母。',
   ],
-  init: () => [2, -1, 1, -2],
+  init: () => ({ round: 0, played: 0, mode: 'idle' }),
+  solved: (a) => a.round === songs.length,
+  tap(a, i) {
+    if (this.solved(a)) return;
+    if (i === 5) {
+      a.played = 0;
+      a.mode = 'calling';
+      return;
+    }
+    if (a.mode !== 'reply') return;
+    const song = songs[a.round];
+    if (i !== song[song.length - 1 - a.played]) {
+      a.played = 0;
+      a.mode = 'miss';
+      return;
+    }
+    if (++a.played === song.length) {
+      a.round++;
+      a.played = 0;
+      a.mode = this.solved(a) ? 'done' : 'next';
+    }
+  },
+  prompt(a) {
+    return {
+      idle: this.instruction,
+      calling: '记住亮起的贝壳，等鲸歌停下',
+      reply: '从最后一枚开始，倒着敲回来',
+      miss: '回声走丢了，点播放再听这一段',
+      next: '第一段收到！点播放听第二段',
+      done: '把四颗珍珠上的字母寄出去',
+    }[a.mode];
+  },
   draw(a) {
-    return pos(
-      480,
-      223,
-      box(-253, -204, 506, 428, 18, '#4f2a15', gold) +
-        each(4, (i) => {
-          const x = -240 + i * 120;
-          return (
-            `<clipPath id="col${i}"><rect x="${x + 2}" y="-136" width="116" height="250" rx="6"/></clipPath><g clip-path="url(#col${i})">` +
-            box(x, -180, 120, 394, 0, 'url(#glass)', '#bc7e4b') +
-            pos(0, a[i] * 57, whaleArt()) +
-            '</g>' +
+    const done = this.solved(a);
+    const ferry = path(
+      'M145 179 Q464 201 815 179 L816 337Q808 392 729 398H230Q156 391 144 340Z',
+      ink,
+      11,
+      'url(#lagoon)',
+    );
+    const pearls = each(4, (j) =>
+      pos(
+        480 + (j - 1.5) * 106,
+        419,
+        disc(0, 0, 43, ink, brass, 5) +
+          (j < a.round * 2
+            ? disc(0, 0, 36, ivory) + label(0, 1, this.code[j], 49, ink)
+            : star(0, 0, 1.5, brass)),
+      ),
+    );
+    const play = control(
+      5,
+      done ? '鲸歌已完成' : '播放第' + Math.min(a.round + 1, 2) + '段鲸歌',
+      disc(0, 0, 67, 'url(#leather)', ink, 8) +
+        disc(0, 0, 59, 'none', gold, 3) +
+        (done ? star(0, 0, 3) : path('M-14 -24L25 0L-14 24Z', ivory, 4, ivory)),
+    );
+    return (
+      `<defs><linearGradient id="lagoon" x2="0" y2="1"><stop stop-color="#426c72"/><stop offset="1" stop-color="#142f39"/></linearGradient></defs>` +
+      ferry +
+      path('M145 179 Q464 201 815 179', gold, 4) +
+      each(7, (j) => pos(149 + j * 94, 198, path('M0 0q23.5 17 47 0t47 0', '#8eb6ab', 3))) +
+      pos(
+        480,
+        91,
+        play +
+          each(2, (k) =>
             pos(
-              x + 60,
-              152,
-              disc(0, 0, 24, ink, brass) +
-                label(0, 1, this.keys[mod(this.keys.indexOf(this.code[i]) - a[i] * 2, 9)], 32),
-            ) +
-            each(2, (k) =>
-              control(
-                i * 2 + k,
-                '画片' + (i + 1) + (k ? '向下' : '向上'),
-                pos(
-                  x + 60,
-                  k ? 199 : -168,
-                  box(-58, -35, 116, 70, 0, 'transparent', 'none') + path('M-17 6L0 -6L17 6', gold, 4),
-                  180 * k,
+              0,
+              0,
+              each(3, (j) =>
+                path(
+                  'M' +
+                    (85 + j * 21) +
+                    ' -' +
+                    (17 + j * 7) +
+                    ' q' +
+                    (10 + 5 * j) +
+                    ' ' +
+                    (17 + j * 7) +
+                    ' 0 ' +
+                    (34 + j * 14),
+                  ivory,
+                  6,
                 ),
               ),
-            )
-          );
-        }) +
-        each(2, (k) => pos(k ? 276 : -276, 152, path('M10 0L-14 -13V13Z', gold, 2, gold), 180 * k)) +
-        each(4, (i) => disc(-180 + 120 * i, 152, 27, 'none', gold, 2.5)).replaceAll(
-          '<circle',
-          '<circle pointer-events="none"',
+              180 * k,
+            ),
+          ),
+      ) +
+      (!done
+        ? each(songs[a.round].length, (j) =>
+            disc(
+              480 + (j - (songs[a.round].length - 1) / 2) * 37,
+              171,
+              10,
+              j < a.played ? ivory : ink,
+              gold,
+              3,
+            ),
+          )
+        : '') +
+      each(5, (i) =>
+        pos(
+          200 + 140 * i,
+          287,
+          control(
+            i,
+            '第' + (i + 1) + '枚贝壳',
+            `<g class="shell">${shell(i)}</g>` + box(-69, -76, 138, 166, 9, 'transparent', 'none'),
+          ),
         ),
+      ) +
+      pearls
     );
   },
-  tap(a, i) {
-    let j = Math.floor(i / 2);
-    a[j] = mod(a[j] + (i % 2 ? 1 : -1) + 2, 5) - 2;
-  },
 };
+
 const reflectors = [
   [3, 2],
   [3, 0],
@@ -561,8 +748,14 @@ const beam = {
     a[i] = 1 - a[i];
   },
 };
+// The lantern must travel with the cubs. A pair walks at the slower cub's pace.
+const steps = [1, 2, 5, 10],
+  budget = 17;
+const bitCount = (n) => n.toString(2).replaceAll('0', '').length;
+const price = (group) => Math.max(0, ...steps.filter((_, i) => (group >> i) & 1));
+const bank = (a, i) => (a.home >> i) & 1;
 const finale = {
-  title: '天亮之前',
+  title: '一盏灯过桥',
   code: 'HOME',
   keys: 'AEHIMNOPR',
   meaning: '回家',
@@ -570,53 +763,162 @@ const finale = {
   sender: '小熊一家',
   story:
     '红狐狸送四只小熊回家。最小的那只又跑回来，往它爪心塞了一张纸条。\n“下次来吃蜂蜜蛋糕。这回我写了地址。”',
-  aside: '我们想把回家的路画下来，寄给你。',
-  instruction: '交换狐狸和小熊的位置，让月亮从缺到圆',
+  aside: '桥一次只能走一两只，得有人把灯送回来。',
+  instruction: '选一两只熊，点灯过桥，共 17 步',
+  pending: '先让四只小熊都过桥',
   hints: [
-    '狐狸和小熊带着五种月相，从最暗的一枚开始。',
-    '左侧应当是新月，右侧是满月。观察相邻皮牌交接的地方。',
-    '读每一条竖缝上的完整字母。每个字母都分在两块相邻的皮牌上。',
+    '每只熊脚边写着过桥要走的步数。两只同行按较慢的算。灯在哪边，就只能从那边出发。',
+    '让最慢的两只一起过桥，省下的步数就够送灯回来。先把最快的两只送过去，留一只在对岸。',
+    '重置后按脚边的数字选。1 和 2 去，1 回，5 和 10 去，2 回，最后 1 和 2 去。每次都点灯。',
   ],
-  init: () => [4, 1, 3, 0, 2, -1],
-  draw(a) {
-    return each(5, (j) => {
-      const i = a[j],
-        x = 144 + j * 168;
-      const lunar =
-        disc(0, 0, 29, ink, gold, 2) +
-        (i === 0
-          ? ''
-          : i === 4
-            ? disc(0, 0, 26, gold)
-            : path(`M0 -26A26 26 0 0 1 0 26Q${(2 - i) * 39} 0 0 -26Z`, 'none', 0, gold));
-      const chest =
-        box(-84, -32, 168, 74, 5, 'url(#leather)', '#c2864e') +
-        '<path d="M-76 -25H76M-76 35H76" stroke="#ecc18b" stroke-width="2" stroke-dasharray="6 5"/>' +
-        (i ? half(this.code[i - 1], 'right', -84, 4, 1.15) : star(-60, 3)) +
-        (i < 4 ? half(this.code[i], 'left', 84, 4, 1.15) : star(60, 3));
-      return control(
-        j,
-        (i === 0 ? '红狐狸' : '小熊 ' + i) + '，位置 ' + (j + 1),
+  init: () => ({ home: 0, side: 0, left: budget, pick: 0, history: [], notice: '' }),
+  solved: (a) => a.home === 15,
+  tap(a, i) {
+    a.notice = '';
+    if (i === 5) {
+      if (a.history.length) Object.assign(a, a.history.pop());
+      a.pick = 0;
+      return;
+    }
+    if (this.solved(a)) return;
+    if (i < 4) {
+      if (bank(a, i) !== a.side) {
+        a.notice = '从亮着灯的那一岸选小熊';
+        return;
+      }
+      const next = a.pick ^ (1 << i);
+      if (bitCount(next) > 2) {
+        a.notice = '桥上最多站两只，轻点已选的小熊可取消';
+        return;
+      }
+      a.pick = next;
+      return;
+    }
+    if (!a.pick) {
+      a.notice = '先在有灯的一岸选一两只小熊';
+      return;
+    }
+    const cost = price(a.pick);
+    if (cost > a.left) {
+      a.notice = '灯油不够了，点右边的箭头撤回';
+      return;
+    }
+    a.history.push({ home: a.home, side: a.side, left: a.left });
+    a.left -= cost;
+    a.side ^= 1;
+    a.home ^= a.pick;
+    a.pick = 0;
+  },
+  prompt(a) {
+    if (a.notice) return a.notice;
+    if (this.solved(a)) return '到家啦！从左到右读小熊的名牌';
+    if (a.pick)
+      return (
+        (a.side ? '点灯送回' : '点灯过桥') +
+        '，这次花 ' +
+        price(a.pick) +
+        ' 步' +
+        (bitCount(a.pick) === 2 ? '，按慢的算' : '')
+      );
+    if (a.history.length && !steps.some((cost, i) => bank(a, i) === a.side && cost <= a.left))
+      return '灯油不够了，点右边的箭头撤回';
+    if (a.history.length) return a.side ? '选一两只熊把灯带回下岸' : '从下岸选一两只熊，点灯过桥';
+    return this.instruction;
+  },
+  draw(a, compact) {
+    const done = this.solved(a),
+      h = compact ? 365 : 283,
+      size = compact ? 184 : 149;
+    const river =
+      box(-432, -53, 864, 106, 48, 'url(#brook)', '#673117') +
+      each(16, (j) =>
         pos(
-          x,
-          j === a[5] ? 313 : 346,
-          pos(0, -32, shadow(0.74) + familyMember(i, j === a[5]) + pos(0, -25, lunar, 0, 0.83)) +
-            chest +
-            (j === a[5] ? star(0, -278, 1.6) : '') +
-            box(-82, -206, 164, 246, 5, 'transparent', 'none'),
+          -384 + (j % 8) * 99,
+          -28 + Math.floor(j / 8) * 51 + (j % 3) * 8,
+          path('M-21 0q10 -8 21 0t21 0', '#8bb89f', 3),
+        ),
+      ) +
+      each(2, (j) => path('M-416 ' + (j ? 54 : -54) + 'H416', '#e5af68', 5)) +
+      each(7, (j) => box(-95, -70 + j * 20, 190, 19, 5, j % 2 ? '#c68748' : '#a26837', '#603010')) +
+      each(4, (j) =>
+        pos(
+          j % 2 ? 99 : -99,
+          j < 2 ? -61 : 61,
+          disc(0, 0, 12, '#83502e', ink, 3) + disc(0, -3, 7, brass),
         ),
       );
+    const fuel = pos(
+      -282,
+      0,
+      box(-103, -43, 206, 86, 38, ink, gold) + label(0, 0, '余 ' + a.left + ' 步', 43),
+    );
+    const undo = pos(
+      284,
+      0,
+      control(
+        5,
+        '撤回上一次过桥',
+        disc(0, 0, 54, ink, brass, 4) +
+          path(
+            'M-21 -13H4C36 -13 33 24 7 24H-6M-6 -28L-24 -13L-6 2',
+            a.history.length ? ivory : brass,
+            8,
+          ),
+      ),
+    );
+    const lamp = pos(
+      0,
+      a.side ? -13 : 13,
+      control(
+        4,
+        done ? '已到家' : a.side ? '提灯返回' : '提灯过桥',
+        disc(0, 0, 69, 'url(#light)') +
+          disc(0, 0, 54, 'url(#leather)', gold, 4) +
+          box(-24, -24, 48, 48, 10, '#ffe896', '#653114') +
+          path('M-31 -23H31M-30 24H30M-12 -26Q-12 -56 0 -47Q15 -50 12 -26', gold, 7) +
+          (done
+            ? star(0, 0, 1.6, '#8e360c')
+            : pos(0, 0, path('M0 13V-12M-11 0L0 -12L11 0', '#8e360c', 7), a.side ? 180 : 0)),
+      ),
+    );
+    const animalSide = compact ? -367 : -392;
+    const family = each(4, (i) => {
+      const selected = (a.pick >> i) & 1,
+        home = bank(a, i);
+      const y = home ? -116 : h - 44;
+      const bear = pos(
+        0,
+        selected ? -15 : 0,
+        shadow(0.66) + `<g class="family" style="--i:${i}">${felt(cubs, bearPatches[i], size)}</g>`,
+      );
+      const tag =
+        box(-58, -11, 116, 56, 19, selected || done ? ivory : ink, gold) +
+        label(0, 17, done ? this.code[i] : steps[i], 44, selected || done ? ink : ivory);
+
+      const x = (i - 1.5) * (compact ? 182 : 170) + 58;
+      const accessible =
+        '小熊 ' + steps[i] + ' 步，' + (home ? '上岸' : '下岸') + (selected ? '，已选' : '');
+      return pos(
+        x,
+        y,
+        `<g class="traveller" id="bear${i}" style="--center:${-x}px" pointer-events="none">${(selected ? disc(0, -size / 2, 126, 'url(#light)') : '') + bear + tag}</g>` +
+          control(i, accessible, box(-80, -size - 18, 160, size + 66, 12, 'transparent', 'none')),
+      );
     });
-  },
-  tap(a, i) {
-    if (a[5] === -1) a[5] = i;
-    else {
-      const j = a[5];
-      [a[j], a[i]] = [a[i], a[j]];
-      a[5] = -1;
-    }
+    const hosts =
+      pos(
+        animalSide,
+        -109,
+        shadow(0.64) + felt(coast, poses[6][done ? 3 : a.side ? 2 : 1], compact ? 145 : 135),
+      ) +
+      pos(animalSide, h - 25, shadow(0.62) + felt(forest, poses[2][done ? 3 : 2], compact ? 150 : 135));
+    return (
+      '<defs><linearGradient id="brook" x2="0" y2="1"><stop stop-color="#18414d"/><stop offset="1" stop-color="#417983"/></linearGradient></defs>' +
+      pos(480, h, river + hosts + fuel + undo + lamp + family)
+    );
   },
 };
+
 // Each row contains a resting pose, a curious pose and a celebration.
 const forest = 'assets/forest.webp',
   coast = 'assets/coast.webp',
@@ -640,11 +942,7 @@ function felt(sheet, [x, y, w, h], size) {
   const s = size / Math.max(w, h);
   return `<svg x="${(-w * s) / 2}" y="${-h * s}" width="${w * s}" height="${h * s}" viewBox="${x} ${y} ${w} ${h}" overflow="hidden" pointer-events="none"><image href="${sheet}" width="1254" height="1254"/></svg>`;
 }
-function familyMember(i, selected) {
-  const art =
-    i === 0 ? felt(forest, poses[2][selected ? 3 : 1], 178) : felt(cubs, bearPatches[i - 1], 177);
-  return `<g class="family" style="--i:${i}">${art}</g>`;
-}
+
 function portrait(i) {
   const actor = i ? felt(poses[i][0], poses[i][3], 100) : puppet(3, 99);
   return '<svg class="portrait" aria-hidden="true" viewBox="-60 -108 120 116">' + actor + '</svg>';
@@ -655,18 +953,18 @@ const wideScenes = [
   ['-270 0 1190 480', -100, 412, 300],
   ['-266 0 1160 480', -95, 401, 305],
   ['-110 0 845 480', 70, 424, 310],
-  ['-200 0 1010 480', -7, 395, 320],
+  ['-220 0 1090 480', -45, 395, 306],
   ['-185 0 1050 480', -7, 417, 300],
-  ['0 24 960 410'],
+  ['-4 -25 968 600'],
 ];
 const tallScenes = [
   ['180 0 600 530'],
   ['35 -285 890 765', 480, -8, 255],
-  ['40 -235 880 688', 480, 35, 260],
+  ['5 -235 950 758', 480, 24, 250],
   ['210 -205 540 685', 480, -5, 191],
-  ['150 -210 660 688', 480, -2, 207],
+  ['110 -210 740 690', 480, -2, 207],
   ['145 -210 670 690', 480, 12, 214],
-  ['36 -331 888 755', 480, -14, 296],
+  ['10 14 940 780'],
 ];
 function sceneLayout(i, compact) {
   const [bounds, x, y, size] = (compact ? tallScenes : wideScenes)[i];
@@ -689,20 +987,25 @@ function helperScene(i, compact) {
   );
 }
 
-const levels = [owls, lamps, mirrors, orbit, whale, beam, finale];
+const levels = [owls, lamps, trail, orbit, whale, beam, finale];
 const assembled = [
   (a) => new Set(a).size === 1,
-  (a) => a.every((n) => n === 0),
-  (a) => a.slice(0, 3).every((v, i) => v === i),
+  lamps.solved,
+  trail.solved,
   (a) => a.every((n, i) => n === 2 * i),
-  (a) => a.every((n) => n === 0),
+  whale.solved,
   (a) => trace(a).lit,
-  (a) => a.slice(0, 5).every((n, i) => n === i),
+  finale.solved,
 ];
 const sentence = levels.map((l) => l.code).join(' ') + '.';
 if (typeof module !== 'undefined')
   module.exports = {
     levels,
+    songs,
+    price,
+    explore,
+    pawTrail,
+    clues,
     trace,
     assembled,
     sentence,

@@ -97,6 +97,7 @@ function layout() {
 }
 narrow.addEventListener('change', () => {
   drag = null;
+  stopCall();
   if (index !== 0) {
     layout();
     render();
@@ -114,6 +115,39 @@ narrow.addEventListener('change', () => {
   render();
 });
 let lastReady = false;
+let callTimer;
+function stopCall() {
+  clearTimeout(callTimer);
+  if (level === whale && state.mode === 'calling') {
+    state.mode = 'idle';
+    render();
+  }
+}
+function callSong() {
+  const song = songs[state.round];
+  let next = 0;
+  function play() {
+    if (state.mode !== 'calling') return;
+    if (next === song.length) {
+      state.mode = 'reply';
+      instruction();
+      stage.dataset.mode = state.mode;
+      return;
+    }
+    const note = song[next++];
+    tone(pitches[note], 0, 0.55);
+    stage.querySelector('[data-id="' + note + '"]').classList.add('sing');
+    callTimer = setTimeout(() => {
+      stage.querySelector('.sing')?.classList.remove('sing');
+      callTimer = setTimeout(play, 185);
+    }, 590);
+  }
+  callTimer = setTimeout(play, 340);
+}
+function instruction() {
+  $('#instruction').textContent = level.prompt ? level.prompt(state) : level.instruction;
+}
+
 let remarkTimer = 0;
 function hideRemark() {
   clearTimeout(remarkTimer);
@@ -134,15 +168,34 @@ function react(celebrate) {
   mascot.classList.add(celebrate ? 'cheer' : 'nod');
 }
 function render(focus, action) {
+  instruction();
   const ready = assembled[index](state);
   const isNew = ready && !lastReady;
   lastReady = ready;
   const friend = helperScene(index, narrow.matches);
   stage.innerHTML = defs + friend + level.draw(state, narrow.matches);
   stage.classList.toggle('ready', ready);
+  if (level === whale) stage.dataset.mode = state.mode;
+  else delete stage.dataset.mode;
+
+  if (level === finale && action === 4 && !state.notice && state.history.length) {
+    const moved = state.home ^ state.history[state.history.length - 1].home;
+    for (let i = 0; i < 4; i++)
+      if ((moved >> i) & 1) {
+        const el = stage.querySelector('#bear' + i);
+        const offset = bitCount(moved) === 1 ? 0 : (moved & -moved) === 1 << i ? -45 : 45;
+        el.style.setProperty('--lane', offset + 'px');
+        el.style.setProperty(
+          '--from',
+          ((narrow.matches ? 365 : 283) + 72) * (state.side ? 1 : -1) + 'px',
+        );
+        el.classList.add('crossing');
+      }
+  }
   if (action !== undefined) {
     const pressed = stage.querySelector('[data-id="' + action + '"]');
     pressed?.classList.add('changed');
+    if (level === whale && pressed) setTimeout(() => pressed.classList.remove('changed'), 470);
     if (index === 5) stage.querySelector('.ray')?.classList.add('retrace');
     react(isNew);
     if (isNew) {
@@ -155,6 +208,7 @@ function render(focus, action) {
     stage.querySelector('[data-id="' + focus + '"]')?.focus({ preventScroll: true });
 }
 function start(i) {
+  stopCall();
   if (modal.open) modal.close();
   index = i;
   level = levels[i];
@@ -171,7 +225,7 @@ function start(i) {
   locked = false;
   $('#night').textContent = '第 ' + number(i) + ' 夜  /  07';
   $('h1').textContent = level.title;
-  $('#instruction').textContent = level.instruction;
+
   $('#feedback').textContent = '';
   document.body.dataset.night = i + 1;
   layout();
@@ -183,6 +237,7 @@ function start(i) {
   stage.classList.add('appear');
 }
 function show(kicker, title, content) {
+  stopCall();
   panel.innerHTML = `<div class="eyebrow">${kicker}</div><h2 id="heading">${title}</h2>${content}`;
   hideRemark();
   if (!modal.open) modal.showModal();
@@ -195,7 +250,7 @@ function showMenu() {
     levels
       .map(
         (l, i) =>
-          `<button data-level="${i}" class="level ${i === index ? 'current' : ''}" ${i > completed ? 'disabled' : ''}><b>${number(i)}</b>${l.title}<em>${opened.has(i) ? '✦' : i > completed ? '·' : '◯'}</em></button>`,
+          `<button data-level="${i}" class="level ${i === index ? 'current' : ''}" ${i > completed ? 'disabled' : ''}><b>${number(i)}</b>${l.title}${l.pending ? '<span class="new">新机关</span>' : ''}<em>${opened.has(i) ? '✦' : i > completed ? '·' : '◯'}</em></button>`,
       )
       .join(''),
   );
@@ -360,6 +415,13 @@ function enter(ch) {
   b.classList.add('press');
   setTimeout(() => b.classList.remove('press'), 135);
   if (input.length < level.code.length) return;
+  if (level.pending && !assembled[index](state)) {
+    input = '';
+    slots();
+    $('#feedback').textContent = level.pending;
+    tone(-5);
+    return;
+  }
   if (input === level.code) {
     success();
     input = '';
@@ -385,18 +447,57 @@ $('#keys').onclick = (e) => {
   if (e.target.dataset.ch) enter(e.target.dataset.ch);
 };
 function tap(i, keyboard = false) {
+  $('#feedback').textContent = '';
+  if (level === whale) {
+    if (whale.solved(state)) return;
+    if (i !== 5 && state.mode !== 'reply') {
+      if (state.mode !== 'calling') {
+        tone(pitches[i]);
+        const el = stage.querySelector('[data-id="' + i + '"]');
+        el.classList.add('sing');
+        setTimeout(() => el.classList.remove('sing'), 440);
+      }
+      return;
+    }
+    if (i === 5) clearTimeout(callTimer);
+  }
   level.tap(state, i);
   hideRemark();
   render(keyboard ? i : undefined, i);
-  if (
-    (index === 0 && i === 3 && !lastReady) ||
-    (index === 6 && !narrow.matches && state[5] !== -1 && state[i] === 1)
-  )
-    say();
+
+  if (level === whale) {
+    if (i === 5) {
+      callSong();
+      return;
+    }
+    tone(pitches[i]);
+    if (state.mode === 'miss') tone(-6, 0.18);
+    if (state.mode === 'next') tone(12, 0.18);
+    return;
+  }
+  if (index === 0 && i === 3 && !lastReady) say();
+  if (level === finale && state.notice) {
+    tone(-6);
+    return;
+  }
   tone(2 + (i % 6));
 }
-const localX = (e) =>
-  new DOMPoint(e.clientX, e.clientY).matrixTransform(stage.getScreenCTM().inverse()).x;
+const localPoint = (e) =>
+  new DOMPoint(e.clientX, e.clientY).matrixTransform(stage.getScreenCTM().inverse());
+function scan(e) {
+  const { x, y } = localPoint(e),
+    old = state.found;
+  explore(state, x, y);
+  if (old !== state.found) {
+    render(undefined, 0);
+    tone(5);
+    return;
+  }
+  $('#scope').setAttribute('transform', 'translate(' + state.x + ' ' + state.y + ')');
+  $('#aperture').setAttribute('cx', state.x);
+  $('#aperture').setAttribute('cy', state.y);
+}
+
 stage.onpointerdown = (e) => {
   if (e.target.closest('.helper')) {
     e.preventDefault();
@@ -409,13 +510,19 @@ stage.onpointerdown = (e) => {
   e.preventDefault();
   stage.setPointerCapture(e.pointerId);
   const i = +g.dataset.id;
-  drag = { id: e.pointerId, i, x: localX(e), old: state[i], g, moved: false };
+  drag = { id: e.pointerId, i, x: localPoint(e).x, old: state[i], g, moved: false };
+  if (level.explore) scan(e);
   if (level.move) g.classList.add('held');
   $('#feedback').textContent = '';
 };
 stage.onpointermove = (e) => {
-  if (!drag || e.pointerId !== drag.id || !level.move) return;
-  const dx = localX(e) - drag.x;
+  if (!drag || e.pointerId !== drag.id) return;
+  if (level.explore) {
+    scan(e);
+    return;
+  }
+  if (!level.move) return;
+  const dx = localPoint(e).x - drag.x;
   if (!drag.moved && Math.abs(dx) < 6) return;
   drag.moved = true;
   level.move(state, drag.i, drag.old + dx, narrow.matches);
@@ -427,6 +534,7 @@ stage.onpointerup = (e) => {
   if (!drag || e.pointerId !== drag.id) return;
   const { moved, i } = drag;
   drag = null;
+  if (level.explore) return;
   if (moved) {
     level.snap(state, i);
     render(undefined, i);
@@ -452,6 +560,16 @@ document.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       tap(i, true);
+      return;
+    }
+    if (level.explore && e.key.startsWith('Arrow')) {
+      e.preventDefault();
+      explore(
+        state,
+        state.x + 42 * ((e.key === 'ArrowRight') - (e.key === 'ArrowLeft')),
+        state.y + 42 * ((e.key === 'ArrowDown') - (e.key === 'ArrowUp')),
+      );
+      render(i, i);
       return;
     }
     if (level.move && ['ArrowLeft', 'ArrowRight'].includes(e.key)) {
