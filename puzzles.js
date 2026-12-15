@@ -1,5 +1,5 @@
 // Logical canvas 960 × 480. Each puzzle owns its state and draws only on interaction.
-const letters = 'ABCDEFGHI';
+
 const gold = '#ffc471',
   ivory = '#fff1c6',
   ink = '#3b1c0d',
@@ -41,6 +41,10 @@ const shapes = {
   G: 'M14 -13C6 -28 -16 -22 -16 0S6 25 14 16V3H3',
   H: 'M-13 -21V21M13 -21V21M-13 -3H13',
   I: 'M-12 -21H12M0 -21V21M-12 21H12',
+  M: 'M-16 21V-21L0 4L16 -21V21',
+  N: 'M-14 21V-21L14 21V-21',
+  O: 'M0 -21C-22 -21 -22 21 0 21C22 21 22 -21 0 -21Z',
+  X: 'M-15 -21L15 21M15 -21L-15 21',
 };
 function half(ch, side, x, y, s = 1) {
   return pos(x, y, `<g clip-path="url(#${side})">${path(shapes[ch], ivory, 5.5)}</g>`, 0, s);
@@ -101,7 +105,11 @@ function owlScene(a, code, compact) {
           a[i],
           foot(i),
           shadow() +
+            '<g class="owl-pose" style="--i:' +
+            i +
+            '">' +
             puppet(i, sizes[i]) +
+            '</g>' +
             box(-88, -sizes[i] + 30, 176, sizes[i] - 26, 55, 'transparent', 'none'),
         ),
         true,
@@ -120,14 +128,20 @@ function owlScene(a, code, compact) {
 }
 const owls = {
   title: '夜鸟归巢',
-  code: 'HBG',
+  code: 'ONE',
+  keys: 'ADEHILNOR',
+  meaning: '一封信',
+  phrase: 'one letter',
+  sender: '夜鸟邮差',
+  story:
+    '夜鸟邮差在灯塔下捡到一封信。信封上没有地址，信里只有一行歪歪扭扭的字。\n“雾太大了，谁来接我们？”',
+  aside: '在灯塔附近捡到的。纸上还有盐粒呢。',
   instruction: '左右拖动夜鸟，找出三个字母',
   hints: [
     '它们站得有前有后，却可以排在同一条竖线上。',
     '让四只夜鸟彼此重叠。靠近时会自动吸附，也可以逐只轻点。',
-    '从上往下看接缝处的笔画。第一处有两条竖线和一条横线。',
+    '从上往下看接缝处的笔画。最上面是一圈闭合的毛线。',
   ],
-  story: '松果邮局收到一封海上来信。\n信封上，三盏航灯次第亮起。',
   init: (compact) => (compact ? [367, 590, 620, 340] : [367, 811, 591, 165]),
   draw(a, compact) {
     return owlScene(a, this.code, compact);
@@ -145,7 +159,7 @@ const owls = {
     else if (Math.abs(a[i] - 480) < 28) a[i] = 480;
   },
 };
-function grid(x, y, step, light = -1) {
+function grid(x, y, step, letters, light = -1) {
   return pos(
     x,
     y,
@@ -168,14 +182,19 @@ function grid(x, y, step, light = -1) {
 }
 const lamps = {
   title: '三盏航灯',
-  code: 'CFH',
+  code: 'RED',
+  keys: 'ADEGILORT',
+  meaning: '一抹红',
+  phrase: 'a flash of red',
+  sender: '松鼠灯匠',
+  story: '松鼠挨个点亮航灯。第三盏灯下，芦苇丛里闪过一抹红。\n“等等，那不是火！”',
+  aside: '嘘，芦苇丛里有什么在动。',
   instruction: '转动灯盘，让边缘的星星朝上',
   hints: [
     '轻点灯盘，转动的是整块玻璃。',
     '把每盏灯边缘的金星转到正上方的三角下。',
     '对照下方字母表，依次读出左、中、右三盏灯亮起的格子。',
   ],
-  story: '最后一盏灯照亮了水面，海里也有一片天空。',
   init: () => [1, 3, 2],
   draw(a) {
     return (
@@ -197,7 +216,7 @@ const lamps = {
                 0,
                 0,
                 disc(0, 0, 101, 'transparent') +
-                  grid(0, 0, 40, letters.indexOf(this.code[i])) +
+                  grid(0, 0, 40, this.keys, this.keys.indexOf(this.code[i])) +
                   star(0, -82, 1.22) +
                   each(3, (j) => pos(0, 0, disc(0, -83, 4, brass), 90 * (j + 1))),
                 90 * a[i],
@@ -206,7 +225,7 @@ const lamps = {
             path('M0 118V137M-4 141L0 130L4 141L0 156Z', gold, 2, ink),
         );
       }) +
-      pos(480, 400, box(-65, -64, 130, 128, 12) + grid(0, 0, 38))
+      pos(480, 400, box(-65, -64, 130, 128, 12) + grid(0, 0, 38, this.keys))
     );
   },
   tap(a, i) {
@@ -215,14 +234,19 @@ const lamps = {
 };
 const mirrors = {
   title: '错位的海',
-  code: 'FAC',
+  code: 'FOX',
+  keys: 'ACFILORTX',
+  meaning: '一只红狐狸',
+  phrase: 'a red fox',
+  sender: '红狐狸',
+  story: '水面静下来，映出一只红狐狸。它低头嗅了嗅信封。\n“我见过这种小脚印。快，去礁石后面看看！”',
+  aside: '水里的我，怎么少了半截尾巴？',
   instruction: '轻点两块倒影，交换它们的位置',
   hints: [
     '上半片天空不动，下面三片海水可以互换。',
     '沿着分界线，先接好两侧的星座线。',
-    '从左到右读三个完整的字母。中间那一个有一个尖顶。',
+    '从左到右读三个完整的字母。中间一块的两道弧线能围成一个圈。',
   ],
-  story: '浪尖的碎星重新聚拢，指向一张古老的星图。',
   init: () => [1, 2, 0, -1],
   draw(a) {
     return each(3, (i) => {
@@ -271,14 +295,20 @@ const mirrors = {
 };
 const orbit = {
   title: '星轨',
-  code: 'EID',
+  code: 'LED',
+  keys: 'ADEGILORT',
+  meaning: '带路',
+  phrase: 'led the way',
+  sender: '刺猬观星员',
+  story:
+    '刺猬把一颗星星缝在狐狸的围巾上。狐狸在前面带路，礁石后的小家伙们跟着星光走向码头。每走十步，狐狸就回头数一数。',
+  aside: '这颗星，缝在围巾哪一头好呢？',
   instruction: '轻点三圈星盘，接通从星星到月亮的路',
   hints: [
     '从十二点方向的金星出发，先转最外圈。',
     '金色线段的一端要碰到上一圈的终点，另一端通往内圈。',
     '沿连好的金线由外向内读字母。第一颗在右上方。',
   ],
-  story: '顺着星轨望去，海面浮起了一座会呼吸的小岛。',
   init: () => [5, 7, 2],
   draw(a) {
     return pos(
@@ -321,7 +351,7 @@ const orbit = {
                           label(
                             0,
                             1,
-                            letters[mod(letters.indexOf(this.code[i]) + j - picked, 9)],
+                            this.keys[mod(this.keys.indexOf(this.code[i]) + j - picked, 9)],
                             29,
                             mod(a[i] + 1, 8) === j ? ink : ivory,
                           ),
@@ -361,14 +391,20 @@ function whaleArt() {
 }
 const whale = {
   title: '鲸落星河',
-  code: 'BEAD',
+  code: 'FOUR',
+  keys: 'ABEFORSTU',
+  meaning: '四双耳朵',
+  phrase: 'four pairs of ears',
+  sender: '小蓝鲸',
+  story:
+    '蓝鲸驮着大家渡海。狐狸数了三遍。明明有四双耳朵，怎么只剩三双了？\n“还有我！”围巾里钻出第四双。',
+  aside: '背上有个小家伙，一直在给我挠痒。',
   instruction: '轻点画片上下两端，拼回完整的鲸',
   hints: [
     '每条画片都可以独立上移或下移。',
     '接上鲸背和腹部的轮廓，再看两侧金色箭头指向哪里。',
     '读出箭头之间四个圆环里的字母，从左到右排列。',
   ],
-  story: '鲸背上驮着一束光，那是灯塔遗失的信号。',
   init: () => [2, -1, 1, -2],
   draw(a) {
     return pos(
@@ -386,7 +422,7 @@ const whale = {
               x + 60,
               152,
               disc(0, 0, 24, ink, brass) +
-                label(0, 1, letters[mod(letters.indexOf(this.code[i]) - a[i] * 2, 9)], 32),
+                label(0, 1, this.keys[mod(this.keys.indexOf(this.code[i]) - a[i] * 2, 9)], 32),
             ) +
             each(2, (k) =>
               control(
@@ -424,14 +460,14 @@ const reflectors = [
 ];
 const beacons = [
   [2, 2, 'C'],
-  [3, 1, 'A'],
-  [2, 0, 'G'],
-  [1, 1, 'E'],
-  [0, 1, 'B'],
+  [3, 1, 'U'],
+  [2, 0, 'B'],
+  [1, 1, 'S'],
+  [0, 1, 'A'],
   [0, 3, 'I'],
-  [2, 1, 'D'],
-  [4, 0, 'F'],
-  [0, 0, 'H'],
+  [2, 1, 'E'],
+  [4, 0, 'L'],
+  [0, 0, 'R'],
 ];
 function trace(a) {
   let x = -1,
@@ -459,14 +495,19 @@ function trace(a) {
 }
 const beam = {
   title: '灯塔来信',
-  code: 'CAGE',
+  code: 'CUBS',
+  keys: 'ABCEILRSU',
+  meaning: '小熊们',
+  phrase: 'bear cubs',
+  sender: '海獭守灯人',
+  story: '海獭把灯光转向岸边。小熊们一齐跳起来。\n“看！妈妈在门口，围裙都没来得及摘！”',
+  aside: '这封信上有四枚小小的爪印。',
   instruction: '转动六面镜子，把光送到右边的灯塔',
   hints: [
     '从左侧的光源出发，轻点银色镜子改变光的方向。',
     '让光先向上，再往左折。六面镜子都要用到。',
     '灯塔亮起后，沿着光线经过的顺序，读出四枚金色浮标。',
   ],
-  story: '灯塔回了一封没有字的信。五只夜鸟正朝你飞来。',
   init: () => [1, 0, 0, 1, 1, 1],
   draw(a) {
     const { d, read, lit } = trace(a);
@@ -476,7 +517,7 @@ const beam = {
       box(-52, -52, 472, 380, 22, 'url(#glass)', gold) +
         each(20, (j) => disc((j % 5) * 92, Math.floor(j / 5) * 92, 4, brass)) +
         path(d, '#fbb75350', 17) +
-        path(d, ivory, 4) +
+        path(d, ivory, 4).replace('<path', '<path class="ray" pathLength="1"') +
         disc(-92, 184, 46, 'url(#light)') +
         disc(-92, 184, 30, ink, gold) +
         star(-92, 184, 1.8) +
@@ -522,14 +563,20 @@ const beam = {
 };
 const finale = {
   title: '天亮之前',
-  code: 'BADE',
-  instruction: '轻点两只夜鸟交换位置，让月亮从缺到圆',
+  code: 'HOME',
+  keys: 'AEHIMNOPR',
+  meaning: '回家',
+  phrase: 'back home',
+  sender: '小熊一家',
+  story:
+    '红狐狸送四只小熊回家。最小的那只又跑回来，往它爪心塞了一张纸条。\n“下次来吃蜂蜜蛋糕。这回我写了地址。”',
+  aside: '我们想把回家的路画下来，寄给你。',
+  instruction: '交换狐狸和小熊的位置，让月亮从缺到圆',
   hints: [
-    '夜鸟胸口有五种月相，从最暗的一只开始。',
+    '狐狸和小熊带着五种月相，从最暗的一枚开始。',
     '左侧应当是新月，右侧是满月。观察相邻皮牌交接的地方。',
-    '读每一条竖缝上的完整字母。它们由左右两只夜鸟共同写出。',
+    '读每一条竖缝上的完整字母。每个字母都分在两块相邻的皮牌上。',
   ],
-  story: '天亮了，最后一封信回到了松果邮局。\n那封信上说，欢迎回家。',
   init: () => [4, 1, 3, 0, 2, -1],
   draw(a) {
     return each(5, (j) => {
@@ -549,17 +596,11 @@ const finale = {
         (i < 4 ? half(this.code[i], 'left', 84, 4, 1.15) : star(60, 3));
       return control(
         j,
-        '夜鸟 ' + (j + 1),
+        (i === 0 ? '红狐狸' : '小熊 ' + i) + '，位置 ' + (j + 1),
         pos(
           x,
           j === a[5] ? 313 : 346,
-          pos(
-            0,
-            -32,
-            shadow(0.74) +
-              puppet([1, 2, 0, 3, 1][i], i === 4 ? 215 : 182) +
-              pos(0, -45, lunar, 0, 0.78),
-          ) +
+          pos(0, -32, shadow(0.74) + familyMember(i, j === a[5]) + pos(0, -25, lunar, 0, 0.83)) +
             chest +
             (j === a[5] ? star(0, -278, 1.6) : '') +
             box(-82, -206, 164, 246, 5, 'transparent', 'none'),
@@ -576,5 +617,98 @@ const finale = {
     }
   },
 };
+// Each row contains a resting pose, a curious pose and a celebration.
+const forest = 'assets/forest.webp',
+  coast = 'assets/coast.webp',
+  cubs = 'assets/cubs.webp';
+const poses = [
+  null,
+  [forest, [24, 6, 342, 397], [423, 8, 397, 390], [841, 14, 386, 388]],
+  [forest, [31, 413, 334, 415], [439, 411, 349, 416], [854, 414, 362, 414]],
+  [forest, [31, 850, 352, 388], [435, 851, 358, 387], [843, 855, 376, 384]],
+  [coast, [19, 98, 383, 273], [427, 78, 392, 295], [847, 20, 387, 352]],
+  [coast, [44, 421, 327, 379], [465, 420, 317, 380], [873, 420, 362, 379]],
+  [coast, [44, 815, 345, 426], [451, 828, 341, 413], [867, 814, 373, 430]],
+];
+const bearPatches = [
+  [78, 4, 485, 581],
+  [696, 3, 442, 583],
+  [120, 616, 465, 599],
+  [691, 591, 431, 626],
+];
+function felt(sheet, [x, y, w, h], size) {
+  const s = size / Math.max(w, h);
+  return `<svg x="${(-w * s) / 2}" y="${-h * s}" width="${w * s}" height="${h * s}" viewBox="${x} ${y} ${w} ${h}" overflow="hidden" pointer-events="none"><image href="${sheet}" width="1254" height="1254"/></svg>`;
+}
+function familyMember(i, selected) {
+  const art =
+    i === 0 ? felt(forest, poses[2][selected ? 3 : 1], 178) : felt(cubs, bearPatches[i - 1], 177);
+  return `<g class="family" style="--i:${i}">${art}</g>`;
+}
+function portrait(i) {
+  const actor = i ? felt(poses[i][0], poses[i][3], 100) : puppet(3, 99);
+  return '<svg class="portrait" aria-hidden="true" viewBox="-60 -108 120 116">' + actor + '</svg>';
+}
+// Stage viewBox followed by position of the visitor's feet and maximum dimension.
+const wideScenes = [
+  ['0 0 960 388'],
+  ['-270 0 1190 480', -100, 412, 300],
+  ['-266 0 1160 480', -95, 401, 305],
+  ['-110 0 845 480', 70, 424, 310],
+  ['-200 0 1010 480', -7, 395, 320],
+  ['-185 0 1050 480', -7, 417, 300],
+  ['0 24 960 410'],
+];
+const tallScenes = [
+  ['180 0 600 530'],
+  ['35 -285 890 765', 480, -8, 255],
+  ['40 -235 880 688', 480, 35, 260],
+  ['210 -205 540 685', 480, -5, 191],
+  ['150 -210 660 688', 480, -2, 207],
+  ['145 -210 670 690', 480, 12, 214],
+  ['36 -331 888 755', 480, -14, 296],
+];
+function sceneLayout(i, compact) {
+  const [bounds, x, y, size] = (compact ? tallScenes : wideScenes)[i];
+  return { bounds, x, y, size };
+}
+function helperScene(i, compact) {
+  const { x, y, size } = sceneLayout(i, compact);
+  if (!size) return '';
+  const [sheet, ...frames] = poses[i];
+  const art = frames.map((f, n) => `<g class="frame f${n}">${felt(sheet, f, size)}</g>`).join('');
+  const spark = each(
+    3,
+    (j) =>
+      `<g class="spark s${j}">${star(size * [-0.48, 0.48, -0.26][j], -size * [0.66, 0.88, 1][j], size / 164, '#fff2ac')}</g>`,
+  );
+  return pos(
+    x,
+    y,
+    `<g class="helper">${shadow(size / 190)}<g class="turn">${art}</g>${spark}<rect class="listen" x="${-size / 2}" y="${-size}" width="${size}" height="${size}" rx="24" fill="transparent" role="button" tabindex="0" aria-label="听${levels[i].sender}说话"/></g>`,
+  );
+}
+
 const levels = [owls, lamps, mirrors, orbit, whale, beam, finale];
-if (typeof module !== 'undefined') module.exports = { levels, trace };
+const assembled = [
+  (a) => new Set(a).size === 1,
+  (a) => a.every((n) => n === 0),
+  (a) => a.slice(0, 3).every((v, i) => v === i),
+  (a) => a.every((n, i) => n === 2 * i),
+  (a) => a.every((n) => n === 0),
+  (a) => trace(a).lit,
+  (a) => a.slice(0, 5).every((n, i) => n === i),
+];
+const sentence = levels.map((l) => l.code).join(' ') + '.';
+if (typeof module !== 'undefined')
+  module.exports = {
+    levels,
+    trace,
+    assembled,
+    sentence,
+    beacons,
+    shapes,
+    helperScene,
+    portrait,
+    sceneLayout,
+  };

@@ -7,19 +7,19 @@
     <title>潮汐密语 · 松果邮局</title>
     <meta
       name="description"
-      content="和松果邮局的毛毡夜鸟一起解开七封海上来信。拖动夜鸟、接合星图、点亮灯塔。"
+      content="七封来信，七个单词。在松果邮局遇见会动的毛毡动物，解开一封没有地址的信。"
     />
     <link rel="icon" href="assets/post.svg" />
-    <link rel="stylesheet" href="style.css?v=post1" />
+    <link rel="stylesheet" href="style.css?v=letters1" />
   </head>
   <body>
     <div id="room"></div>
     <div id="dust" aria-hidden="true"></div>
     <header>
-      <div class="brand">
+      <button class="brand" id="book" aria-label="七封来信" title="翻阅七封来信">
         <img src="assets/post.svg" alt="" />
-        <div>松果邮局<small id="night"></small></div>
-      </div>
+        <span>松果邮局<small id="night"></small></span>
+      </button>
       <nav>
         <button id="sound" aria-label="音效"></button>
         <button id="reset" title="重置本关" aria-label="重置本关"></button>
@@ -31,6 +31,7 @@
       <div class="chapter">
         <h1></h1>
         <p id="instruction"></p>
+        <div id="remark" role="status"></div>
       </div>
       <svg
         xmlns="http://www.w3.org/2000/svg"
@@ -51,7 +52,7 @@
       <button id="close" aria-label="关闭"></button>
       <div id="panel"></div>
     </dialog>
-    <script src="puzzles.js?v=post1"></script>
-    <script src="game.js?v=post1"></script>
+    <script src="puzzles.js?v=letters1"></script>
+    <script src="game.js?v=letters1"></script>
   </body>
 </html>

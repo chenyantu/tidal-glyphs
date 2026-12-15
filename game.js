@@ -15,13 +15,25 @@ const icons = {
 const icon = (k) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${icons[k]}"/></svg>`;
 for (const k in icons) if ($('#' + k)) $('#' + k).innerHTML = icon(k);
-const key = 'tidal-glyphs-v1';
+const key = 'tidal-glyphs-letters';
+const oldKey = 'tidal-glyphs-v1';
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 let saved = {};
 try {
-  saved = JSON.parse(localStorage.getItem(key)) || {};
+  const previous = JSON.parse(localStorage.getItem(oldKey)) || {};
+  saved = JSON.parse(localStorage.getItem(key)) || {
+    completed: previous.completed,
+    sound: previous.sound,
+    index: 0,
+  };
 } catch {}
 const bound = (n) => (Number.isInteger(n) ? Math.min(Math.max(n, 0), levels.length) : 0);
-let completed = bound(saved.completed),
+const opened = new Set(
+  Array.isArray(saved.opened)
+    ? saved.opened.filter((i) => Number.isInteger(i) && i >= 0 && i < levels.length)
+    : [],
+);
+let completed = Math.max(bound(saved.completed), ...Array.from(opened, (i) => i + 1)),
   index,
   level,
   state,
@@ -33,7 +45,7 @@ let completed = bound(saved.completed),
   audio;
 function save() {
   try {
-    localStorage.setItem(key, JSON.stringify({ completed, index, sound }));
+    localStorage.setItem(key, JSON.stringify({ completed, index, sound, opened: [...opened] }));
   } catch {}
 }
 function tone(n = 0, delay = 0, length = 0.42) {
@@ -70,7 +82,6 @@ $('#dust').innerHTML = each(
   (i) =>
     `<i style="left:${(i * 137.7) % 100}%;top:${(i * 23.17) % 82}%;animation-delay:-${i * 0.33}s;width:${(i % 3) + 1}px;height:${(i % 3) + 1}px"></i>`,
 );
-$('#keys').innerHTML = Array.from(letters, (ch) => `<button data-ch="${ch}">${ch}</button>`).join('');
 const number = (i) => String(i + 1).padStart(2, '0');
 function slots() {
   $('#slots').innerHTML = each(
@@ -81,17 +92,16 @@ function slots() {
 }
 const narrow = matchMedia('(max-aspect-ratio: 4/5)');
 function layout() {
-  const width = [960, 960, 880, 500, 670, 720, 960][index];
-  stage.setAttribute(
-    'viewBox',
-    index === 0 && narrow.matches
-      ? '180 0 600 530'
-      : [(960 - width) / 2, 0, width, index === 0 ? 388 : 480].join(' '),
-  );
+  const size = sceneLayout(index, narrow.matches);
+  stage.setAttribute('viewBox', size.bounds);
 }
 narrow.addEventListener('change', () => {
-  if (index !== 0) return;
   drag = null;
+  if (index !== 0) {
+    layout();
+    render();
+    return;
+  }
   const from = level.init(!narrow.matches),
     to = level.init(narrow.matches);
   // Reflow unused positions and keep assembled groups together on rotation.
@@ -103,8 +113,44 @@ narrow.addEventListener('change', () => {
   layout();
   render();
 });
-function render(focus) {
-  stage.innerHTML = defs + level.draw(state, narrow.matches);
+let lastReady = false;
+let remarkTimer = 0;
+function hideRemark() {
+  clearTimeout(remarkTimer);
+  $('#remark').textContent = '';
+}
+function say() {
+  hideRemark();
+  $('#remark').textContent = level.aside;
+  remarkTimer = setTimeout(hideRemark, 3300);
+  react(true);
+  tone(7);
+}
+function react(celebrate) {
+  const mascot = stage.querySelector('.helper');
+  if (!mascot || reduced.matches) return;
+  mascot.classList.remove('nod', 'cheer');
+  void mascot.getBoundingClientRect();
+  mascot.classList.add(celebrate ? 'cheer' : 'nod');
+}
+function render(focus, action) {
+  const ready = assembled[index](state);
+  const isNew = ready && !lastReady;
+  lastReady = ready;
+  const friend = helperScene(index, narrow.matches);
+  stage.innerHTML = defs + friend + level.draw(state, narrow.matches);
+  stage.classList.toggle('ready', ready);
+  if (action !== undefined) {
+    const pressed = stage.querySelector('[data-id="' + action + '"]');
+    pressed?.classList.add('changed');
+    if (index === 5) stage.querySelector('.ray')?.classList.add('retrace');
+    react(isNew);
+    if (isNew) {
+      tone(9, 0.09);
+      tone(12, 0.21);
+      stage.querySelectorAll('.owl-pose,.family').forEach((el) => el.classList.add('delight'));
+    }
+  }
   if (focus !== undefined)
     stage.querySelector('[data-id="' + focus + '"]')?.focus({ preventScroll: true });
 }
@@ -112,7 +158,13 @@ function start(i) {
   if (modal.open) modal.close();
   index = i;
   level = levels[i];
+  hideRemark();
+  lastReady = false;
   state = level.init(narrow.matches);
+  $('#keys').innerHTML = Array.from(
+    level.keys,
+    (ch) => '<button data-ch="' + ch + '">' + ch + '</button>',
+  ).join('');
   input = '';
   hint = 0;
   drag = null;
@@ -132,7 +184,9 @@ function start(i) {
 }
 function show(kicker, title, content) {
   panel.innerHTML = `<div class="eyebrow">${kicker}</div><h2 id="heading">${title}</h2>${content}`;
+  hideRemark();
   if (!modal.open) modal.showModal();
+  modal.scrollTop = 0;
 }
 function showMenu() {
   show(
@@ -141,7 +195,7 @@ function showMenu() {
     levels
       .map(
         (l, i) =>
-          `<button data-level="${i}" class="level ${i === index ? 'current' : ''}" ${i > completed ? 'disabled' : ''}><b>${number(i)}</b>${l.title}<em>${i < completed ? '✦' : i > completed ? '·' : '◯'}</em></button>`,
+          `<button data-level="${i}" class="level ${i === index ? 'current' : ''}" ${i > completed ? 'disabled' : ''}><b>${number(i)}</b>${l.title}<em>${opened.has(i) ? '✦' : i > completed ? '·' : '◯'}</em></button>`,
       )
       .join(''),
   );
@@ -181,23 +235,116 @@ modal.onclick = (e) => {
       modal.close();
   }
 };
-function success() {
-  const last = index === levels.length - 1;
-  completed = Math.max(completed, index + 1);
-  save();
-  [0, 4, 7, 12, 16].forEach((n, i) => tone(n, i * 0.11, 1.1));
+function stampLine(current = -1) {
+  return (
+    '<div class="line" aria-label="信中收集的单词">' +
+    levels
+      .map((l, i) =>
+        opened.has(i)
+          ? '<strong class="' + (current === i ? 'fresh' : '') + '">' + l.code + '</strong>'
+          : '<span>···</span>',
+      )
+      .join(' ') +
+    '</div>'
+  );
+}
+const allRead = () => opened.size === levels.length;
+function book() {
   show(
-    '第 ' + number(index) + ' 夜  ✧',
-    last ? '七夜终章' : '来信已拆封',
-    `<div class="answer">${level.code}</div><p>${level.story}</p><button class="primary">${last ? '回顾七夜' : '下一夜　→'}</button>`,
+    '松 果 邮 局　·　' + opened.size + ' / 7',
+    '七封来信',
+    stampLine() +
+      '<p class="book-note">' +
+      (allRead()
+        ? '七封信都到了。翻开明信片，读读它们合写的故事。'
+        : '每解一关，收下一封信。七个单词会拼成一句话。') +
+      '</p>' +
+      levels
+        .map(
+          (l, i) =>
+            '<button class="level" data-page="' +
+            i +
+            '" ' +
+            (i > completed ? 'disabled' : '') +
+            '><b>' +
+            number(i) +
+            '</b>' +
+            l.sender +
+            '<em>' +
+            (opened.has(i) ? l.code : i <= completed ? '去解谜' : '未寄达') +
+            '</em></button>',
+        )
+        .join('') +
+      (allRead() ? '<button class="primary" id="postcard">查看明信片</button>' : ''),
+  );
+  panel.querySelectorAll('[data-page]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        const n = Number(b.dataset.page);
+        opened.has(n) ? readLetter(n, true) : start(n);
+      }),
+  );
+  if (allRead()) $('#postcard').onclick = ending;
+}
+$('#book').onclick = book;
+function ending() {
+  show(
+    '松 果 邮 局　·　七 夜 终 章',
+    '回家的路',
+    '<img class="postcard" src="assets/postcard.webp" alt="红狐狸陪四只小熊回到熊妈妈身边">' +
+      '<div class="final-line" lang="en">' +
+      sentence +
+      '</div><p>一只红狐狸带着四只小熊回了家。</p>' +
+      '<button class="primary">翻阅七封信</button><button class="text-link">回到选关</button>',
+  );
+  $('.primary').onclick = book;
+  $('.text-link').onclick = showMenu;
+}
+function readLetter(i, review = false, newlyCompleted = false) {
+  const l = levels[i],
+    last = i === levels.length - 1;
+  const finished = allRead() && (last || newlyCompleted);
+  const caption = review ? '返回信册' : finished ? '展开明信片' : last ? '找回漏掉的信' : '下一夜　→';
+  show(
+    '第 ' + number(i) + ' 封　·　' + l.sender,
+    l.title,
+    '<div class="letter-head">' +
+      portrait(i) +
+      '<div><div class="word" lang="en">' +
+      l.code +
+      '</div><div class="phrase" lang="en">' +
+      l.phrase +
+      '</div><div class="meaning">' +
+      l.meaning +
+      '</div></div></div>' +
+      '<p class="message">' +
+      l.story +
+      '</p>' +
+      stampLine(i) +
+      '<button class="primary">' +
+      caption +
+      '</button>' +
+      (review ? '<button class="text-link">再玩这关</button>' : ''),
   );
   $('.primary').onclick = () => {
-    if (last) showMenu();
-    else start(index + 1);
+    if (review) book();
+    else if (finished) ending();
+    else if (!last) start(i + 1);
+    else start(levels.findIndex((_, j) => !opened.has(j)));
   };
+  if (review) $('.text-link').onclick = () => start(i);
+}
+function success() {
+  const firstRead = !opened.has(index);
+  completed = Math.max(completed, index + 1);
+  opened.add(index);
+  save();
+  [0, 4, 7, 12, 16].forEach((n, i) => tone(n, i * 0.11, 1.1));
+  readLetter(index, false, firstRead);
 }
 function enter(ch) {
   if (locked || modal.open) return;
+  hideRemark();
   $('#feedback').textContent = '';
   if (ch === 'back') {
     input = input.slice(0, -1);
@@ -205,10 +352,10 @@ function enter(ch) {
     slots();
     return;
   }
-  if (!letters.includes(ch)) return;
+  if (!level.keys.includes(ch)) return;
   input += ch;
   slots();
-  tone([0, 2, 4, 7, 9, 12, 14, 16, 19][letters.indexOf(ch)]);
+  tone([0, 2, 4, 7, 9, 12, 14, 16, 19][level.keys.indexOf(ch)]);
   const b = $('[data-ch="' + ch + '"]');
   b.classList.add('press');
   setTimeout(() => b.classList.remove('press'), 135);
@@ -239,12 +386,24 @@ $('#keys').onclick = (e) => {
 };
 function tap(i, keyboard = false) {
   level.tap(state, i);
-  render(keyboard ? i : undefined);
+  hideRemark();
+  render(keyboard ? i : undefined, i);
+  if (
+    (index === 0 && i === 3 && !lastReady) ||
+    (index === 6 && !narrow.matches && state[5] !== -1 && state[i] === 1)
+  )
+    say();
   tone(2 + (i % 6));
 }
 const localX = (e) =>
   new DOMPoint(e.clientX, e.clientY).matrixTransform(stage.getScreenCTM().inverse()).x;
 stage.onpointerdown = (e) => {
+  if (e.target.closest('.helper')) {
+    e.preventDefault();
+    say();
+    return;
+  }
+  hideRemark();
   const g = e.target.closest('[data-id]');
   if (!g || drag || e.button !== 0) return;
   e.preventDefault();
@@ -270,7 +429,7 @@ stage.onpointerup = (e) => {
   drag = null;
   if (moved) {
     level.snap(state, i);
-    render();
+    render(undefined, i);
     tone(5);
   } else tap(i);
 };
@@ -282,6 +441,11 @@ stage.onlostpointercapture = (e) => {
 };
 document.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || modal.open || drag) return;
+  if (e.target.closest('.helper') && (e.key === 'Enter' || e.key === ' ')) {
+    e.preventDefault();
+    say();
+    return;
+  }
   const g = e.target.closest('[data-id]');
   if (g) {
     const i = +g.dataset.id;
@@ -295,12 +459,12 @@ document.addEventListener('keydown', (e) => {
       level.move(state, i, state[i] + (e.key === 'ArrowLeft' ? -20 : 20), narrow.matches);
       for (let j = 0; j < state.length; j++)
         if (j !== i && Math.abs(state[j] - state[i]) < 10) state[i] = state[j];
-      render(i);
+      render(i, i);
       return;
     }
   }
   if (e.repeat) return;
-  if (/^[a-i]$/i.test(e.key)) {
+  if (/^[a-z]$/i.test(e.key)) {
     e.preventDefault();
     enter(e.key.toUpperCase());
   }

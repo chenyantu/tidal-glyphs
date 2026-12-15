@@ -1,5 +1,15 @@
 const assert = require('node:assert/strict');
-const { levels, trace } = require('../puzzles.js');
+const {
+  levels,
+  trace,
+  assembled,
+  sentence,
+  beacons,
+  shapes,
+  portrait,
+  helperScene,
+  sceneLayout,
+} = require('../puzzles.js');
 const expected = [
   [
     [0, 1, 2, 3],
@@ -31,16 +41,43 @@ const expected = [
   ],
 ];
 assert.equal(levels.length, expected.length);
+assert.equal(sentence, 'ONE RED FOX LED FOUR CUBS HOME.');
+assert.equal(new Set(levels.map((l) => l.sender)).size, 7);
+assert.equal(
+  beacons
+    .map((b) => b[2])
+    .sort()
+    .join(''),
+  levels[5].keys,
+);
+
 for (const [i, l] of levels.entries()) {
   const state = l.init();
-  assert.match(l.code, /^[A-I]{3,4}$/);
+  assert.match(l.code, /^[A-Z]{3,4}$/);
   assert.equal(l.hints.length, 3);
+  assert(!assembled[i](state));
+  assert(l.meaning && l.story.includes(l.meaning) && l.aside);
+  assert(l.phrase.toUpperCase().split(' ').includes(l.code));
+  assert.match(l.keys, /^[A-Z]{9}$/);
+  assert.equal(new Set(l.keys).size, 9);
+  for (const ch of l.code) {
+    assert(l.keys.includes(ch));
+    if ([0, 2, 6].includes(i)) assert(shapes[ch]);
+  }
+  for (const compact of [true, false]) {
+    const { bounds, size } = sceneLayout(i, compact);
+    assert.equal(bounds.split(' ').map(Number).filter(Number.isFinite).length, 4);
+    const visitor = helperScene(i, compact);
+    assert.equal((visitor.match(/class="frame/g) || []).length, size ? 3 : 0);
+    assert(!/NaN|undefined/.test(visitor + portrait(i) + l.draw(l.init(compact), compact)));
+  }
   for (const id of expected[i][0]) {
     assert(l.draw(state).includes('data-id="' + id + '"'));
     l.tap(state, id);
     assert(!/NaN|undefined/.test(l.draw(state)));
   }
   assert.deepEqual(state, expected[i][1]);
+  assert(assembled[i](state));
   console.log(l.title, 'OK');
 }
 const a = levels[0].init();
