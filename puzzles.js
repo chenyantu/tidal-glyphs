@@ -1,9 +1,9 @@
 // Logical canvas 960 × 480. Each puzzle owns its state and draws only on interaction.
 const letters = 'ABCDEFGHI';
-const gold = '#ffda91',
-  ivory = '#fff3cb',
-  ink = '#071d31',
-  blue = '#67989f';
+const gold = '#ffc471',
+  ivory = '#fff1c6',
+  ink = '#3b1c0d',
+  brass = '#ca9363';
 const range = (n) => Array.from({ length: n }, (_, i) => i);
 const each = (n, fn) => range(n).map(fn).join('');
 const mod = (n, m) => ((n % m) + m) % m;
@@ -22,10 +22,10 @@ const star = (x, y, size = 1, c = gold) =>
 const control = (id, name, body, drag = false) =>
   `<g data-id="${id}" role="button" aria-label="${name}" tabindex="0" class="${drag ? 'drag' : ''}">${body}</g>`;
 const defs = `<defs>
-<linearGradient id="wing" x2="0" y2="1"><stop stop-color="#23455a"/><stop offset=".45" stop-color="#0d263b"/><stop offset="1" stop-color="#061629"/></linearGradient>
-<radialGradient id="glass"><stop stop-color="#21465a"/><stop offset="1" stop-color="#081d31"/></radialGradient>
+<radialGradient id="shade"><stop stop-color="#220a00" stop-opacity=".87"/><stop offset=".55" stop-color="#391902" stop-opacity=".47"/><stop offset="1" stop-color="#351100" stop-opacity="0"/></radialGradient>
+<radialGradient id="glass"><stop stop-color="#775433"/><stop offset="1" stop-color="#422312"/></radialGradient>
+<linearGradient id="leather" x2="0" y2="1"><stop stop-color="#8e4226"/><stop offset="1" stop-color="#542414"/></linearGradient>
 <radialGradient id="light"><stop stop-color="#ffc352" stop-opacity=".7"/><stop offset="1" stop-color="#ffb64f" stop-opacity="0"/></radialGradient>
-<filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".52" numOctaves="3" stitchTiles="stitch" result="grain"/><feComposite in="grain" in2="SourceGraphic" operator="in" result="dots"/><feBlend mode="soft-light" in="SourceGraphic" in2="dots"/></filter>
 <clipPath id="upper"><rect x="-70" y="-80" width="140" height="80.4"/></clipPath>
 <clipPath id="lower"><rect x="-70" y="0" width="140" height="80"/></clipPath>
 <clipPath id="left"><rect x="-65" y="-60" width="65.4" height="120"/></clipPath>
@@ -45,102 +45,104 @@ const shapes = {
 function half(ch, side, x, y, s = 1) {
   return pos(x, y, `<g clip-path="url(#${side})">${path(shapes[ch], ivory, 5.5)}</g>`, 0, s);
 }
-function ripple(x, y) {
+// Atlas coordinates and horizontal centre of each wool patch, in source pixels.
+// A clipped viewport avoids separate downloads and keeps the soft fringe intact.
+const birds = [
+  [632, 15, 600, 586, 968, 581], // scarf
+  [622, 601, 621, 641, 894, 1200], // feather
+  [36, 610, 580, 631, 344, 1197], // glasses
+  [29, 0, 586, 600, 363, 585], // post cap
+];
+function puppet(id, height) {
+  const [x, y, w, h, c, bottom] = birds[id];
+  const scale = height / (bottom - y);
+  return `<svg x="${(x - c) * scale}" y="${-height}" width="${w * scale}" height="${h * scale}" viewBox="${x} ${y} ${w} ${h}" overflow="hidden" pointer-events="none"><image width="1254" height="1254" href="assets/birds.webp"/></svg>`;
+}
+const shadow = (size = 1) =>
+  pos(
+    0,
+    0,
+    '<ellipse rx="118" ry="16" fill="url(#shade)"/><ellipse rx="82" ry="8" fill="url(#shade)"/>',
+    0,
+    size,
+  );
+function stitches(ch, side, y) {
+  const d = shapes[ch];
   return pos(
-    x,
+    0,
     y,
-    `<ellipse cy="2" rx="94" ry="9" fill="#041b2e77"/>` +
-      path(
-        'M-120 2Q-111 -4 -82 -4M86 -3Q155 3 68 8M-91 8Q-22 17 56 10M-52 18L13 19M-110 11L-88 13',
-        '#ffefc1bb',
-        2.4,
-      ),
+    `<g clip-path="url(#${side})">
+  <path d="${d}" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#371609" stroke-width="9" opacity=".56" transform="translate(0 2)"/>
+  ${path(d, '#e0ac6e', 7.3)}${path(d, '#ffe1a7', 5.3)}
+  <path d="${d}" fill="none" stroke="#fff1c6" stroke-width="4.7" stroke-dasharray="1 3" stroke-linecap="round"/>
+ </g>`,
+    0,
+    0.86,
   );
 }
-function owl(i, code) {
-  const body =
-    'M-83 -17Q-84 -76 -74 -134Q-68 -177 -36 -188Q-6 -202 30 -191Q68 -180 74 -139Q85 -75 84 -15Q84 0 65 0H-65Q-83 0 -83 -17Z';
-  const tufts = [
-    'M-22 -186Q-35 -216 -49 -222Q-23 -222 -8 -199Q-4 -216 11 -228Q14 -206 6 -190',
-    'M-32 -181Q-62 -182 -81 -211Q-50 -208 -25 -195M23 -192Q50 -209 80 -211Q69 -183 36 -177',
-    'M-26 -190Q-10 -213 15 -218L5 -203Q24 -213 44 -205L21 -184',
-    'M-39 -183Q-60 -191 -61 -217L-33 -199L-35 -212L-10 -190M39 -183Q60 -191 61 -217L33 -199L35 -212L10 -190',
-  ];
-  const wing =
-    path('M-70 -128Q-122 -32 -78 -20Q-51 -49 -54 -102', '#36566a', 2, 'url(#wing)') +
-    path('M-65 -99Q-86 -64 -83 -39M-69 -74L-68 -59M-88 -68L-86 -77', '#759697', 1.8);
-  const eye =
-    disc(0, 0, 29, '#051527', '#537883', 1.6) +
-    disc(0, 0, 24, 'none', '#335162') +
-    each(9, (j) => pos(0, 0, path('M0 -29L0 -34', '#95aaa3', 1.4), j * 21 - 85)) +
-    disc(0, 0, 22, 'url(#light)') +
-    disc(0, 0, 14, gold) +
-    disc([1, 3, -3, 0][i], 0, 8, '#081829') +
-    disc(-2, -5, 3, '#fffbee');
-  const plumage = each(
-    2,
-    (k) =>
-      `<g transform="scale(${k ? -1 : 1},1)">` +
-      wing +
-      each(3, (j) =>
+const STEP = 48;
+function owlScene(a, code, compact) {
+  // On narrow screens each unpaired owl has its own perch. When they meet,
+  // return them to the same spacing used by the split letter strokes.
+  const foot = (i) =>
+    !compact
+      ? 232 + STEP * i
+      : a.some((x, j) => j !== i && x === a[i])
+        ? 316 + STEP * i
+        : [231, 254, 511, 510][i];
+  const order = [3, 2, 1, 0];
+  const sizes = [227, 249, 244, 267];
+  const bodies = order
+    .map((i) =>
+      control(
+        i,
+        ['围巾', '羽毛', '眼镜', '邮差帽'][i] + '夜鸟，左右键移动，轻点对齐',
         pos(
-          -48,
-          -82 + 26 * j,
-          path('M-9 -3L-2 4L6 -5M-7 7L-2 11L3 6', j === i % 3 ? gold : '#537784', 2.4),
+          a[i],
+          foot(i),
+          shadow() +
+            puppet(i, sizes[i]) +
+            box(-88, -sizes[i] + 30, 176, sizes[i] - 26, 55, 'transparent', 'none'),
         ),
-      ) +
-      pos(-34, -141, eye) +
-      path('M-64 -166Q-31 -185 -5 -155M-61 -112Q-42 -100 -24 -107', '#d7bb83', 2) +
-      '</g>',
-  );
-  return (
-    path(tufts[i], ink, 3, '#123049') +
-    path(body, '#061728', 4, 'url(#wing)') +
-    plumage +
-    star(0, -173, 0.75) +
-    path('M-9 -120L0 -104L9 -120L0 -127Z', '#e9b05d', 1, gold) +
-    path('M-20 -93Q0 -83 20 -93', '#738c84') +
-    `<path d="${body}" fill="#888" filter="url(#grain)" opacity=".18"/>` +
-    (i > 0 ? half(code[i - 1], 'lower', 0, -58) : star(0, -59, 1.25)) +
-    (i < 3 ? half(code[i], 'upper', 0, 0) : disc(0, -14, 4, gold))
-  );
+        true,
+      ),
+    )
+    .join('');
+  // Draw thread above the felt layers. Both halves still move with their own bird.
+  const thread = order
+    .map((i) => {
+      const lower = i ? stitches(code[i - 1], 'lower', -31 - STEP) : '';
+      const upper = i < 3 ? stitches(code[i], 'upper', -31) : '';
+      return `<g id="thread${i}" pointer-events="none">${pos(a[i], foot(i), lower + upper)}</g>`;
+    })
+    .join('');
+  return bodies + thread;
 }
 const owls = {
   title: '夜鸟归巢',
   code: 'HBG',
   instruction: '左右拖动夜鸟，找出三个字母',
   hints: [
-    '它们飞得有高有低，却可以停在同一条竖线上。',
+    '它们站得有前有后，却可以排在同一条竖线上。',
     '让四只夜鸟彼此重叠。靠近时会自动吸附，也可以逐只轻点。',
     '从上往下看接缝处的笔画。第一处有两条竖线和一条横线。',
   ],
-  story: '四声啼鸣落进海里，远处亮起了三盏灯。',
-  init: () => [365, 815, 145, 595],
-  draw(a) {
-    const order = [3, 2, 1, 0];
-    return (
-      order.map((i) => '<g id="water' + i + '">' + ripple(a[i], 252 + 58 * i) + '</g>').join('') +
-      order
-        .map((i) =>
-          control(
-            i,
-            '夜鸟 ' + (i + 1) + '，左右键移动，轻点对齐',
-            pos(a[i], 252 + 58 * i, owl(i, this.code)),
-            true,
-          ),
-        )
-        .join('')
-    );
+  story: '松果邮局收到一封海上来信。\n信封上，三盏航灯次第亮起。',
+  init: (compact) => (compact ? [367, 590, 620, 340] : [367, 811, 591, 165]),
+  draw(a, compact) {
+    return owlScene(a, this.code, compact);
   },
   tap(a, i) {
     a[i] = 480;
   },
-  move(a, i, x) {
-    a[i] = Math.max(106, Math.min(854, x));
+  move(a, i, x, compact) {
+    const edge = compact ? 330 : 137;
+    a[i] = Math.max(edge, Math.min(960 - edge, x));
   },
   snap(a, i) {
     const near = a.filter((_, j) => j !== i).sort((x, y) => Math.abs(x - a[i]) - Math.abs(y - a[i]))[0];
-    if (Math.abs(a[i] - near) < 60) a[i] = near;
+    if (Math.abs(a[i] - near) < 47) a[i] = near;
+    else if (Math.abs(a[i] - 480) < 28) a[i] = 480;
   },
 };
 function grid(x, y, step, light = -1) {
@@ -158,8 +160,8 @@ function grid(x, y, step, light = -1) {
             step * 0.84,
             step * 0.84,
             4,
-            light === i ? gold : '#234258',
-            '#548390',
+            light === i ? gold : '#744025',
+            '#ac7552',
           ) + (light === i ? disc(u, v, 32, 'url(#light)') + disc(u, v, 6, '#fffbea') : '');
     }),
   );
@@ -186,7 +188,7 @@ const lamps = {
           y,
           path('M0 -147V-115M-22 -115H22', ink, 7) +
             disc(0, 0, 116, ink, gold, 3) +
-            disc(0, 0, 104, 'url(#glass)', blue) +
+            disc(0, 0, 104, 'url(#glass)', brass) +
             path('M-10 -112H10L0 -100Z', gold, 1, gold) +
             control(
               i,
@@ -197,7 +199,7 @@ const lamps = {
                 disc(0, 0, 101, 'transparent') +
                   grid(0, 0, 40, letters.indexOf(this.code[i])) +
                   star(0, -82, 1.22) +
-                  each(3, (j) => pos(0, 0, disc(0, -83, 4, blue), 90 * (j + 1))),
+                  each(3, (j) => pos(0, 0, disc(0, -83, 4, brass), 90 * (j + 1))),
                 90 * a[i],
               ),
             ) +
@@ -228,7 +230,15 @@ const mirrors = {
         const k = lower ? 1 : -1,
           d = [55, 84, 69][n];
         return (
-          box(-120, lower ? 0 : -166, 240, 166, 12, 'url(#glass)', lower && a[3] === i ? ivory : blue) +
+          box(
+            -120,
+            lower ? 0 : -166,
+            240,
+            166,
+            12,
+            'url(#glass)',
+            lower && a[3] === i ? ivory : brass,
+          ) +
           each(2, (j) => {
             const s = j ? 1 : -1;
             return (
@@ -238,7 +248,7 @@ const mirrors = {
             );
           }) +
           half(this.code[n], lower ? 'lower' : 'upper', 0, 0, 2.5) +
-          (lower ? path('M-48 120Q-25 114 -5 120T38 120M-22 132H22', blue, 3) : star(0, -119, 1.5))
+          (lower ? path('M-48 120Q-25 114 -5 120T38 120M-22 132H22', brass, 3) : star(0, -119, 1.5))
         );
       };
       return pos(
@@ -290,7 +300,7 @@ const orbit = {
           return control(
             i,
             '转动第' + (i + 1) + '圈',
-            disc(0, 0, r, i % 2 ? '#112d43' : '#0b2136', blue) +
+            disc(0, 0, r, i % 2 ? '#724326' : '#4d2615', brass) +
               pos(0, 0, path(arc, gold, 5) + disc(0, -r, 5, ivory) + disc(r - 56, 0, 5, ivory), angle) +
               each(8, (j) =>
                 [0, 2].includes(mod(j - a[i], 8))
@@ -306,7 +316,7 @@ const orbit = {
                           0,
                           20,
                           mod(a[i] + 1, 8) === j ? gold : ink,
-                          mod(a[i] + 1, 8) === j ? ivory : '#457080',
+                          mod(a[i] + 1, 8) === j ? ivory : '#c58449',
                         ) +
                           label(
                             0,
@@ -345,7 +355,7 @@ function whaleArt() {
     disc(-141, -20, 9, ink, gold) +
     disc(-144, -23, 3, ivory) +
     each(11, (j) => star(-120 + j * 22, -52 + Math.sin(j * 0.4) * 18, 0.32 + (j % 3) * 0.15)) +
-    path('M-71 -96Q-80 -120 -106 -112M-67 -95Q-67 -126 -37 -122', blue, 4) +
+    path('M-71 -96Q-80 -120 -106 -112M-67 -95Q-67 -126 -37 -122', brass, 4) +
     star(-33, -122, 0.8)
   );
 }
@@ -364,18 +374,18 @@ const whale = {
     return pos(
       480,
       223,
-      box(-253, -204, 506, 428, 18, '#092137', gold) +
+      box(-253, -204, 506, 428, 18, '#4f2a15', gold) +
         each(4, (i) => {
           const x = -240 + i * 120;
           return (
             `<clipPath id="col${i}"><rect x="${x + 2}" y="-136" width="116" height="250" rx="6"/></clipPath><g clip-path="url(#col${i})">` +
-            box(x, -180, 120, 394, 0, 'url(#glass)', '#345266') +
+            box(x, -180, 120, 394, 0, 'url(#glass)', '#bc7e4b') +
             pos(0, a[i] * 57, whaleArt()) +
             '</g>' +
             pos(
               x + 60,
               152,
-              disc(0, 0, 24, ink, blue) +
+              disc(0, 0, 24, ink, brass) +
                 label(0, 1, letters[mod(letters.indexOf(this.code[i]) - a[i] * 2, 9)], 32),
             ) +
             each(2, (k) =>
@@ -464,7 +474,7 @@ const beam = {
       296,
       99,
       box(-52, -52, 472, 380, 22, 'url(#glass)', gold) +
-        each(20, (j) => disc((j % 5) * 92, Math.floor(j / 5) * 92, 4, blue)) +
+        each(20, (j) => disc((j % 5) * 92, Math.floor(j / 5) * 92, 4, brass)) +
         path(d, '#fbb75350', 17) +
         path(d, ivory, 4) +
         disc(-92, 184, 46, 'url(#light)') +
@@ -483,7 +493,7 @@ const beam = {
             pos(
               u * 92,
               v * 92,
-              disc(0, 0, 28, read.includes(ch) ? gold : ink, blue) +
+              disc(0, 0, 28, read.includes(ch) ? gold : ink, brass) +
                 label(0, 1, ch, 32, read.includes(ch) ? ink : ivory),
             ),
           )
@@ -516,10 +526,10 @@ const finale = {
   instruction: '轻点两只夜鸟交换位置，让月亮从缺到圆',
   hints: [
     '夜鸟胸口有五种月相，从最暗的一只开始。',
-    '左侧应当是新月，右侧是满月。观察相邻翅膀交接的地方。',
+    '左侧应当是新月，右侧是满月。观察相邻皮牌交接的地方。',
     '读每一条竖缝上的完整字母。它们由左右两只夜鸟共同写出。',
   ],
-  story: '天亮了。你读懂了七夜的潮声。\n那封信上说，欢迎回家。',
+  story: '天亮了，最后一封信回到了松果邮局。\n那封信上说，欢迎回家。',
   init: () => [4, 1, 3, 0, 2, -1],
   draw(a) {
     return each(5, (j) => {
@@ -533,24 +543,27 @@ const finale = {
             ? disc(0, 0, 26, gold)
             : path(`M0 -26A26 26 0 0 1 0 26Q${(2 - i) * 39} 0 0 -26Z`, 'none', 0, gold));
       const chest =
-        box(-84, -33, 168, 74, 0, ink, 'none') +
-        (i ? half(this.code[i - 1], 'right', -84, 4, 1.4) : star(-60, 3)) +
-        (i < 4 ? half(this.code[i], 'left', 84, 4, 1.4) : star(60, 3));
-      return (
-        ripple(x, 398) +
-        control(
-          j,
-          '夜鸟 ' + (j + 1),
+        box(-84, -32, 168, 74, 5, 'url(#leather)', '#c2864e') +
+        '<path d="M-76 -25H76M-76 35H76" stroke="#ecc18b" stroke-width="2" stroke-dasharray="6 5"/>' +
+        (i ? half(this.code[i - 1], 'right', -84, 4, 1.15) : star(-60, 3)) +
+        (i < 4 ? half(this.code[i], 'left', 84, 4, 1.15) : star(60, 3));
+      return control(
+        j,
+        '夜鸟 ' + (j + 1),
+        pos(
+          x,
+          j === a[5] ? 313 : 346,
           pos(
-            x,
-            j === a[5] ? 316 : 346,
-            pos(0, -47, owl(i % 4, 'HBG'), 0, 0.85) +
-              box(-83, -131, 166, 155, 28, 'url(#wing)', '#24435a') +
-              pos(0, -83, lunar) +
-              chest +
-              (j === a[5] ? star(0, -278, 1.6) : ''),
-          ),
-        )
+            0,
+            -32,
+            shadow(0.74) +
+              puppet([1, 2, 0, 3, 1][i], i === 4 ? 215 : 182) +
+              pos(0, -45, lunar, 0, 0.78),
+          ) +
+            chest +
+            (j === a[5] ? star(0, -278, 1.6) : '') +
+            box(-82, -206, 164, 246, 5, 'transparent', 'none'),
+        ),
       );
     });
   },

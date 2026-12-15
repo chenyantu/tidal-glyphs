@@ -65,8 +65,8 @@ $('#sound').onclick = () => {
   save();
 };
 showSound();
-$('#sky').innerHTML = each(
-  46,
+$('#dust').innerHTML = each(
+  22,
   (i) =>
     `<i style="left:${(i * 137.7) % 100}%;top:${(i * 23.17) % 82}%;animation-delay:-${i * 0.33}s;width:${(i % 3) + 1}px;height:${(i % 3) + 1}px"></i>`,
 );
@@ -79,8 +79,32 @@ function slots() {
   );
   $('#erase').disabled = !input || locked;
 }
+const narrow = matchMedia('(max-aspect-ratio: 4/5)');
+function layout() {
+  const width = [960, 960, 880, 500, 670, 720, 960][index];
+  stage.setAttribute(
+    'viewBox',
+    index === 0 && narrow.matches
+      ? '180 0 600 530'
+      : [(960 - width) / 2, 0, width, index === 0 ? 388 : 480].join(' '),
+  );
+}
+narrow.addEventListener('change', () => {
+  if (index !== 0) return;
+  drag = null;
+  const from = level.init(!narrow.matches),
+    to = level.init(narrow.matches);
+  // Reflow unused positions and keep assembled groups together on rotation.
+  const next = state.map((x, i) =>
+    x === from[i] && !state.some((p, j) => p === x && j !== i) ? to[i] : x,
+  );
+  state = next;
+  state.forEach((x, i) => level.move(state, i, x, narrow.matches));
+  layout();
+  render();
+});
 function render(focus) {
-  stage.innerHTML = defs + level.draw(state);
+  stage.innerHTML = defs + level.draw(state, narrow.matches);
   if (focus !== undefined)
     stage.querySelector('[data-id="' + focus + '"]')?.focus({ preventScroll: true });
 }
@@ -88,7 +112,7 @@ function start(i) {
   if (modal.open) modal.close();
   index = i;
   level = levels[i];
-  state = level.init();
+  state = level.init(narrow.matches);
   input = '';
   hint = 0;
   drag = null;
@@ -97,9 +121,8 @@ function start(i) {
   $('h1').textContent = level.title;
   $('#instruction').textContent = level.instruction;
   $('#feedback').textContent = '';
-  $('#sea').style.filter = 'hue-rotate(' + [0, 9, -13, 20, -6, 12, -18][i] + 'deg)';
-  const width = [960, 960, 880, 500, 670, 720, 960][i];
-  stage.setAttribute('viewBox', [(960 - width) / 2, 0, width, 480].join(' '));
+  document.body.dataset.night = i + 1;
+  layout();
   render();
   slots();
   save();
@@ -113,7 +136,7 @@ function show(kicker, title, content) {
 }
 function showMenu() {
   show(
-    '航 海 图',
+    '松 果 邮 局',
     '选择关卡',
     levels
       .map(
@@ -165,7 +188,7 @@ function success() {
   [0, 4, 7, 12, 16].forEach((n, i) => tone(n, i * 0.11, 1.1));
   show(
     '第 ' + number(index) + ' 夜  ✧',
-    last ? '七夜终章' : '密语已解',
+    last ? '七夜终章' : '来信已拆封',
     `<div class="answer">${level.code}</div><p>${level.story}</p><button class="primary">${last ? '回顾七夜' : '下一夜　→'}</button>`,
   );
   $('.primary').onclick = () => {
@@ -199,7 +222,7 @@ function enter(ch) {
   locked = true;
   slots();
   $('#slots').classList.add('shake');
-  $('#feedback').textContent = '潮声没有回应，再试一次';
+  $('#feedback').textContent = '印章没对上，再试一次';
   const previousIndex = index;
   setTimeout(() => {
     $('#slots').classList.remove('shake');
@@ -229,16 +252,17 @@ stage.onpointerdown = (e) => {
   const i = +g.dataset.id;
   drag = { id: e.pointerId, i, x: localX(e), old: state[i], g, moved: false };
   if (level.move) g.classList.add('held');
+  $('#feedback').textContent = '';
 };
 stage.onpointermove = (e) => {
   if (!drag || e.pointerId !== drag.id || !level.move) return;
   const dx = localX(e) - drag.x;
   if (!drag.moved && Math.abs(dx) < 6) return;
   drag.moved = true;
-  level.move(state, drag.i, drag.old + dx);
+  level.move(state, drag.i, drag.old + dx, narrow.matches);
   const offset = 'translate(' + (state[drag.i] - drag.old) + ' 0)';
   drag.g.setAttribute('transform', offset);
-  $('#water' + drag.i)?.setAttribute('transform', offset);
+  $('#thread' + drag.i)?.setAttribute('transform', offset);
 };
 stage.onpointerup = (e) => {
   if (!drag || e.pointerId !== drag.id) return;
@@ -268,7 +292,9 @@ document.addEventListener('keydown', (e) => {
     }
     if (level.move && ['ArrowLeft', 'ArrowRight'].includes(e.key)) {
       e.preventDefault();
-      level.move(state, i, state[i] + (e.key === 'ArrowLeft' ? -20 : 20));
+      level.move(state, i, state[i] + (e.key === 'ArrowLeft' ? -20 : 20), narrow.matches);
+      for (let j = 0; j < state.length; j++)
+        if (j !== i && Math.abs(state[j] - state[i]) < 10) state[i] = state[j];
       render(i);
       return;
     }

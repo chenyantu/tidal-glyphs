@@ -57,3 +57,15 @@ assert.deepEqual(
   [levels[5].code],
 );
 console.log('吸附和全部 64 种镜面组合 OK');
+const mobile = levels[0].init(true);
+assert.equal(new Set(mobile).size, 4);
+for (const id of [0, 1, 2]) {
+  levels[0].move(mobile, id, mobile[3] + 25, true);
+  levels[0].snap(mobile, id);
+}
+assert.equal(new Set(mobile).size, 1);
+const pile = levels[0].draw(mobile, true);
+assert.equal((pile.match(/assets\/birds.webp/g) || []).length, 4);
+assert.equal((pile.match(/id="thread/g) || []).length, 4);
+assert(!/NaN|undefined/.test(pile));
+console.log('竖屏毛毡夜鸟与拼字线迹 OK');
