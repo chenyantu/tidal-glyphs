@@ -89,6 +89,8 @@ function slots() {
     (i) => `<span class="${input.length === i ? 'on' : ''}">${input[i] || ''}</span>`,
   );
   $('#erase').disabled = !input || locked;
+  for (const key of document.querySelectorAll('[data-ch]'))
+    key.classList.toggle('guide', lastReady && key.dataset.ch === level.code[input.length]);
 }
 const narrow = matchMedia('(max-aspect-ratio: 4/5)');
 function layout() {
@@ -124,7 +126,7 @@ function stopCall() {
   }
 }
 function callSong() {
-  const song = songs[state.round];
+  const song = melody;
   let next = 0;
   function play() {
     if (state.mode !== 'calling') return;
@@ -167,28 +169,28 @@ function react(celebrate) {
   void mascot.getBoundingClientRect();
   mascot.classList.add(celebrate ? 'cheer' : 'nod');
 }
-function render(focus, action) {
+function render(focus, action, crossing = 0) {
   instruction();
   const ready = assembled[index](state);
   const isNew = ready && !lastReady;
   lastReady = ready;
   const friend = helperScene(index, narrow.matches);
-  stage.innerHTML = defs + friend + level.draw(state, narrow.matches);
+  const board = level.draw(state, narrow.matches);
+  stage.innerHTML = defs + textileDefs(board) + friend + board;
   stage.classList.toggle('ready', ready);
+  if (isNew && !level.code.startsWith(input)) input = '';
+  slots();
   if (level === whale) stage.dataset.mode = state.mode;
   else delete stage.dataset.mode;
 
-  if (level === finale && action === 4 && !state.notice && state.history.length) {
-    const moved = state.home ^ state.history[state.history.length - 1].home;
+  if (level === finale && action === 4 && !state.notice && crossing) {
+    const moved = crossing;
     for (let i = 0; i < 4; i++)
       if ((moved >> i) & 1) {
         const el = stage.querySelector('#bear' + i);
-        const offset = bitCount(moved) === 1 ? 0 : (moved & -moved) === 1 << i ? -45 : 45;
+        const offset = (moved & -moved) === 1 << i ? -45 : 45;
         el.style.setProperty('--lane', offset + 'px');
-        el.style.setProperty(
-          '--from',
-          ((narrow.matches ? 365 : 283) + 72) * (state.side ? 1 : -1) + 'px',
-        );
+        el.style.setProperty('--from', (narrow.matches ? 365 : 305) + 82 + 'px');
         el.classList.add('crossing');
       }
   }
@@ -245,12 +247,12 @@ function show(kicker, title, content) {
 }
 function showMenu() {
   show(
-    '松 果 邮 局',
+    '松 果 邮 局　·　单 人',
     '选择关卡',
     levels
       .map(
         (l, i) =>
-          `<button data-level="${i}" class="level ${i === index ? 'current' : ''}" ${i > completed ? 'disabled' : ''}><b>${number(i)}</b>${l.title}${l.pending ? '<span class="new">新机关</span>' : ''}<em>${opened.has(i) ? '✦' : i > completed ? '·' : '◯'}</em></button>`,
+          `<button data-level="${i}" class="level ${i === index ? 'current' : ''}" ${i > completed ? 'disabled' : ''}><b>${number(i)}</b>${l.title}<em>${opened.has(i) ? '✦' : i > completed ? '·' : '◯'}</em></button>`,
       )
       .join(''),
   );
@@ -408,6 +410,10 @@ function enter(ch) {
     return;
   }
   if (!level.keys.includes(ch)) return;
+  if (lastReady && level.code[input.length] !== ch) {
+    $('#feedback').textContent = '试试发光的木键';
+    return;
+  }
   input += ch;
   slots();
   tone([0, 2, 4, 7, 9, 12, 14, 16, 19][level.keys.indexOf(ch)]);
@@ -450,20 +456,12 @@ function tap(i, keyboard = false) {
   $('#feedback').textContent = '';
   if (level === whale) {
     if (whale.solved(state)) return;
-    if (i !== 5 && state.mode !== 'reply') {
-      if (state.mode !== 'calling') {
-        tone(pitches[i]);
-        const el = stage.querySelector('[data-id="' + i + '"]');
-        el.classList.add('sing');
-        setTimeout(() => el.classList.remove('sing'), 440);
-      }
-      return;
-    }
-    if (i === 5) clearTimeout(callTimer);
+    clearTimeout(callTimer);
   }
+  const crossing = level === finale && i === 4 ? state.pick : 0;
   level.tap(state, i);
   hideRemark();
-  render(keyboard ? i : undefined, i);
+  render(keyboard ? i : undefined, i, crossing);
 
   if (level === whale) {
     if (i === 5) {
@@ -471,15 +469,11 @@ function tap(i, keyboard = false) {
       return;
     }
     tone(pitches[i]);
-    if (state.mode === 'miss') tone(-6, 0.18);
-    if (state.mode === 'next') tone(12, 0.18);
+
     return;
   }
   if (index === 0 && i === 3 && !lastReady) say();
-  if (level === finale && state.notice) {
-    tone(-6);
-    return;
-  }
+  if (level === finale && state.notice) return;
   tone(2 + (i % 6));
 }
 const localPoint = (e) =>

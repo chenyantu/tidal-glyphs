@@ -993,7 +993,7 @@ h1:before {
 .pendant {
   transform-origin: 0 -85px;
 }
-.changed .pendant {
+.pendant:has(+ .changed) {
   animation: tug 0.49s ease-out;
 }
 @keyframes tug {
@@ -1026,33 +1026,14 @@ h1:before {
 .shell .halo {
   opacity: 0;
 }
-.sing .shell,
-.changed .shell {
+.shell:has(+ .sing),
+.shell:has(+ .changed) {
   transform: translateY(-14px) scale(1.12);
   filter: brightness(1.4) drop-shadow(0 0 8px #ffcb55);
 }
-.sing .halo,
-.changed .halo {
+.shell:has(+ .sing) .halo,
+.shell:has(+ .changed) .halo {
   opacity: 1;
-}
-.sing .shell > path:first-of-type {
-  fill: #ffce63;
-}
-.sing .shell > path:not(:first-of-type) {
-  stroke: #733615;
-}
-[data-mode='calling'] [data-id]:not([data-id='5']) {
-  cursor: wait;
-}
-[data-mode='idle'] [data-id='5'],
-[data-mode='next'] [data-id='5'],
-[data-mode='miss'] [data-id='5'] {
-  animation: beckon 1.65s ease-in-out infinite;
-}
-@keyframes beckon {
-  50% {
-    filter: brightness(1.4) drop-shadow(0 0 10px #ffca5a);
-  }
 }
 .crossing {
   animation: cross 0.82s ease-in-out;
@@ -1079,25 +1060,6 @@ h1:before {
   align-items: center;
   gap: 10px;
 }
-.level .new {
-  font: 600 12px/1.4 var(--ui);
-  letter-spacing: 0.02em;
-  color: var(--rust);
-  border: 1px solid #c48353;
-  border-radius: 5px;
-  padding: 1px 5px;
-}
-@media (max-width: 365px) {
-  .level[data-level] {
-    gap: 6px;
-    letter-spacing: 0;
-    padding: 9px;
-  }
-  .level .new {
-    font-size: 11px;
-  }
-}
-
 body[data-night='7'] #stage {
   height: 55%;
   top: 47%;
@@ -1116,4 +1078,33 @@ body[data-night='7'] #stage {
   body[data-night='7'] #stage {
     height: 40%;
   }
+}
+
+.glimmer {
+  animation: warm 1.65s ease-in-out infinite;
+  filter: drop-shadow(0 0 6px #ffe2a5);
+}
+@keyframes warm {
+  50% {
+    filter: brightness(1.22) drop-shadow(0 0 11px #ffd564);
+  }
+}
+#keys button.guide {
+  filter: brightness(1.17) drop-shadow(0 0 6px #ffdf8a) drop-shadow(0 0 11px #ffb944);
+  color: #a6370d;
+  translate: 0 -4px;
+}
+#stage .pendant,
+#stage .shell {
+  filter: drop-shadow(0 6px 5px #31140759);
+}
+#stage .shell:has(+ .sing),
+#stage .shell:has(+ .changed) {
+  filter: brightness(1.25) drop-shadow(0 0 10px #ffd05f);
+}
+#stage .traveller .family {
+  filter: drop-shadow(0 2px 3px #4d21064a);
+}
+#stage [data-id]:focus-visible {
+  outline: 3px solid var(--honey);
 }
