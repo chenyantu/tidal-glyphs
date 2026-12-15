@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#081e36" />
+    <title>潮汐密语 · Tidal Glyphs</title>
+    <meta
+      name="description"
+      content="在月光下移动夜鸟、点亮航灯、转动星盘，寻找潮水留下的字母。七夜海上视觉解谜，无需下载。"
+    />
+    <link rel="icon" href="assets/moon.svg" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div id="sea"></div>
+    <div id="sky" aria-hidden="true"></div>
+    <header>
+      <div class="brand">
+        <img src="assets/moon.svg" alt="" />
+        <div>潮汐密语<small>TIDAL GLYPHS</small></div>
+      </div>
+      <nav>
+        <button id="sound" aria-label="音效"></button>
+        <button id="reset" title="重置本关" aria-label="重置本关"></button>
+        <button id="hint" title="提示" aria-label="提示"></button>
+        <button id="menu" title="选择关卡" aria-label="选择关卡"></button>
+      </nav>
+    </header>
+    <main>
+      <div class="chapter">
+        <div id="night"></div>
+        <h1></h1>
+        <p id="instruction"></p>
+      </div>
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        id="stage"
+        viewBox="0 0 960 480"
+        aria-label="谜题画面"
+      ></svg>
+      <div class="dock">
+        <div id="feedback" role="status"></div>
+        <div class="code">
+          <div id="slots" aria-live="polite"></div>
+          <button id="erase" title="退格" aria-label="退格"></button>
+        </div>
+        <div id="keys" aria-label="输入字母"></div>
+      </div>
+    </main>
+    <dialog aria-labelledby="heading">
+      <button id="close" aria-label="关闭"></button>
+      <div id="panel"></div>
+    </dialog>
+    <script src="puzzles.js"></script>
+    <script src="game.js"></script>
+  </body>
+</html>

@@ -1,0 +1,287 @@
+'use strict';
+const $ = (sel) => document.querySelector(sel);
+const stage = $('#stage'),
+  modal = $('dialog'),
+  panel = $('#panel');
+const icons = {
+  sound: 'M11 4 5 9H2v6h3l6 5z M15 8q4 4 0 8M18 5q7 7 0 14',
+  mute: 'M11 4 5 9H2v6h3l6 5z M16 9l6 6m-6 0 6-6',
+  reset: 'M4 10a8.5 8.5 0 1 1 1 7M4 4v6h6',
+  hint: 'M9 17c0-4-4-4-4-9a7 7 0 1 1 14 0c0 5-4 5-4 9zM10 21h4M12 17v-5l-2-2m2 2 2-2',
+  menu: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  erase: 'M9 5h13v14H9l-7-7zM12 9l6 6m0-6-6 6',
+  close: 'M6 6l12 12M6 18 18 6',
+};
+const icon = (k) =>
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${icons[k]}"/></svg>`;
+for (const k in icons) if ($('#' + k)) $('#' + k).innerHTML = icon(k);
+const key = 'tidal-glyphs-v1';
+let saved = {};
+try {
+  saved = JSON.parse(localStorage.getItem(key)) || {};
+} catch {}
+const bound = (n) => (Number.isInteger(n) ? Math.min(Math.max(n, 0), levels.length) : 0);
+let completed = bound(saved.completed),
+  index,
+  level,
+  state,
+  input = '',
+  drag = null,
+  locked = false,
+  hint = 0,
+  sound = saved.sound !== false,
+  audio;
+function save() {
+  try {
+    localStorage.setItem(key, JSON.stringify({ completed, index, sound }));
+  } catch {}
+}
+function tone(n = 0, delay = 0, length = 0.42) {
+  if (!sound) return;
+  try {
+    audio ??= new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === 'suspended') audio.resume();
+    const t = audio.currentTime + delay;
+    const oscillator = audio.createOscillator(),
+      gain = audio.createGain();
+    oscillator.frequency.value = 293.66 * Math.pow(2, n / 12);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.12, t + 0.018);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + length);
+    oscillator.connect(gain).connect(audio.destination);
+    oscillator.start(t);
+    oscillator.stop(t + length + 0.02);
+  } catch {}
+}
+function showSound() {
+  $('#sound').innerHTML = icon(sound ? 'sound' : 'mute');
+  $('#sound').title = sound ? '关闭音效' : '开启音效';
+  $('#sound').setAttribute('aria-pressed', String(sound));
+}
+$('#sound').onclick = () => {
+  sound = !sound;
+  showSound();
+  tone(5);
+  save();
+};
+showSound();
+$('#sky').innerHTML = each(
+  46,
+  (i) =>
+    `<i style="left:${(i * 137.7) % 100}%;top:${(i * 23.17) % 82}%;animation-delay:-${i * 0.33}s;width:${(i % 3) + 1}px;height:${(i % 3) + 1}px"></i>`,
+);
+$('#keys').innerHTML = Array.from(letters, (ch) => `<button data-ch="${ch}">${ch}</button>`).join('');
+const number = (i) => String(i + 1).padStart(2, '0');
+function slots() {
+  $('#slots').innerHTML = each(
+    level.code.length,
+    (i) => `<span class="${input.length === i ? 'on' : ''}">${input[i] || ''}</span>`,
+  );
+  $('#erase').disabled = !input || locked;
+}
+function render(focus) {
+  stage.innerHTML = defs + level.draw(state);
+  if (focus !== undefined)
+    stage.querySelector('[data-id="' + focus + '"]')?.focus({ preventScroll: true });
+}
+function start(i) {
+  if (modal.open) modal.close();
+  index = i;
+  level = levels[i];
+  state = level.init();
+  input = '';
+  hint = 0;
+  drag = null;
+  locked = false;
+  $('#night').textContent = '第 ' + number(i) + ' 夜  /  07';
+  $('h1').textContent = level.title;
+  $('#instruction').textContent = level.instruction;
+  $('#feedback').textContent = '';
+  $('#sea').style.filter = 'hue-rotate(' + [0, 9, -13, 20, -6, 12, -18][i] + 'deg)';
+  const width = [960, 960, 880, 500, 670, 720, 960][i];
+  stage.setAttribute('viewBox', [(960 - width) / 2, 0, width, 480].join(' '));
+  render();
+  slots();
+  save();
+  stage.classList.remove('appear');
+  void stage.getBoundingClientRect();
+  stage.classList.add('appear');
+}
+function show(kicker, title, content) {
+  panel.innerHTML = `<div class="eyebrow">${kicker}</div><h2 id="heading">${title}</h2>${content}`;
+  if (!modal.open) modal.showModal();
+}
+function showMenu() {
+  show(
+    '航 海 图',
+    '选择关卡',
+    levels
+      .map(
+        (l, i) =>
+          `<button data-level="${i}" class="level ${i === index ? 'current' : ''}" ${i > completed ? 'disabled' : ''}><b>${number(i)}</b>${l.title}<em>${i < completed ? '✦' : i > completed ? '·' : '◯'}</em></button>`,
+      )
+      .join(''),
+  );
+  panel.querySelectorAll('[data-level]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        tone();
+        start(+b.dataset.level);
+      }),
+  );
+}
+function showHint() {
+  show(
+    '线 索  ' + (hint + 1) + ' / 3',
+    level.title,
+    `<p>${level.hints[hint]}</p><button class="primary">${hint === 2 ? '回到谜题' : '再看一条'}</button>`,
+  );
+  $('.primary').onclick = () => {
+    if (hint === 2) modal.close();
+    else {
+      hint++;
+      showHint();
+    }
+  };
+}
+$('#menu').onclick = showMenu;
+$('#close').onclick = () => modal.close();
+$('#reset').onclick = () => {
+  start(index);
+  tone(-3);
+};
+$('#hint').onclick = showHint;
+modal.onclick = (e) => {
+  if (e.target === modal) {
+    const r = modal.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
+      modal.close();
+  }
+};
+function success() {
+  const last = index === levels.length - 1;
+  completed = Math.max(completed, index + 1);
+  save();
+  [0, 4, 7, 12, 16].forEach((n, i) => tone(n, i * 0.11, 1.1));
+  show(
+    '第 ' + number(index) + ' 夜  ✧',
+    last ? '七夜终章' : '密语已解',
+    `<div class="answer">${level.code}</div><p>${level.story}</p><button class="primary">${last ? '回顾七夜' : '下一夜　→'}</button>`,
+  );
+  $('.primary').onclick = () => {
+    if (last) showMenu();
+    else start(index + 1);
+  };
+}
+function enter(ch) {
+  if (locked || modal.open) return;
+  $('#feedback').textContent = '';
+  if (ch === 'back') {
+    input = input.slice(0, -1);
+    tone(-7);
+    slots();
+    return;
+  }
+  if (!letters.includes(ch)) return;
+  input += ch;
+  slots();
+  tone([0, 2, 4, 7, 9, 12, 14, 16, 19][letters.indexOf(ch)]);
+  const b = $('[data-ch="' + ch + '"]');
+  b.classList.add('press');
+  setTimeout(() => b.classList.remove('press'), 135);
+  if (input.length < level.code.length) return;
+  if (input === level.code) {
+    success();
+    input = '';
+    slots();
+    return;
+  }
+  locked = true;
+  slots();
+  $('#slots').classList.add('shake');
+  $('#feedback').textContent = '潮声没有回应，再试一次';
+  const previousIndex = index;
+  setTimeout(() => {
+    $('#slots').classList.remove('shake');
+    if (index === previousIndex && locked) {
+      input = '';
+      locked = false;
+      slots();
+    }
+  }, 470);
+}
+$('#erase').onclick = () => enter('back');
+$('#keys').onclick = (e) => {
+  if (e.target.dataset.ch) enter(e.target.dataset.ch);
+};
+function tap(i, keyboard = false) {
+  level.tap(state, i);
+  render(keyboard ? i : undefined);
+  tone(2 + (i % 6));
+}
+const localX = (e) =>
+  new DOMPoint(e.clientX, e.clientY).matrixTransform(stage.getScreenCTM().inverse()).x;
+stage.onpointerdown = (e) => {
+  const g = e.target.closest('[data-id]');
+  if (!g || drag || e.button !== 0) return;
+  e.preventDefault();
+  stage.setPointerCapture(e.pointerId);
+  const i = +g.dataset.id;
+  drag = { id: e.pointerId, i, x: localX(e), old: state[i], g, moved: false };
+  if (level.move) g.classList.add('held');
+};
+stage.onpointermove = (e) => {
+  if (!drag || e.pointerId !== drag.id || !level.move) return;
+  const dx = localX(e) - drag.x;
+  if (!drag.moved && Math.abs(dx) < 6) return;
+  drag.moved = true;
+  level.move(state, drag.i, drag.old + dx);
+  const offset = 'translate(' + (state[drag.i] - drag.old) + ' 0)';
+  drag.g.setAttribute('transform', offset);
+  $('#water' + drag.i)?.setAttribute('transform', offset);
+};
+stage.onpointerup = (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const { moved, i } = drag;
+  drag = null;
+  if (moved) {
+    level.snap(state, i);
+    render();
+    tone(5);
+  } else tap(i);
+};
+stage.onlostpointercapture = (e) => {
+  if (drag && drag.id === e.pointerId) {
+    drag = null;
+    render();
+  }
+};
+document.addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey || modal.open || drag) return;
+  const g = e.target.closest('[data-id]');
+  if (g) {
+    const i = +g.dataset.id;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      tap(i, true);
+      return;
+    }
+    if (level.move && ['ArrowLeft', 'ArrowRight'].includes(e.key)) {
+      e.preventDefault();
+      level.move(state, i, state[i] + (e.key === 'ArrowLeft' ? -20 : 20));
+      render(i);
+      return;
+    }
+  }
+  if (e.repeat) return;
+  if (/^[a-i]$/i.test(e.key)) {
+    e.preventDefault();
+    enter(e.key.toUpperCase());
+  }
+  if (e.key === 'Backspace') {
+    e.preventDefault();
+    enter('back');
+  }
+  if (e.key === 'Escape') showMenu();
+});
+start(Math.min(bound(saved.index), completed, levels.length - 1));
