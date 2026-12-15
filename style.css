@@ -132,7 +132,7 @@ nav button {
   box-shadow: 0 2px 5px #3518084d;
   backdrop-filter: blur(4px);
 }
-button svg {
+button > svg {
   width: 64%;
   height: 64%;
   pointer-events: none;
@@ -1107,4 +1107,238 @@ body[data-night='7'] #stage {
 }
 #stage [data-id]:focus-visible {
   outline: 3px solid var(--honey);
+}
+
+/* Story shelf and stitched seasonal scenery */
+#room,
+.diorama {
+  overflow: hidden;
+}
+.diorama,
+.diorama::after {
+  position: absolute;
+  inset: 0;
+}
+.diorama img {
+  display: block;
+  position: absolute;
+  height: 306%;
+  max-width: none;
+}
+.diorama::after {
+  content: '';
+  background: linear-gradient(#29120459, transparent 33%, transparent 66%, #2c100755);
+}
+body[data-journey='2'] #dust i {
+  background: #fffb9c;
+  box-shadow: 0 0 9px 2px #f7ff53;
+}
+body[data-journey='3'] #dust i {
+  background: white;
+  box-shadow: 0 0 5px 1px #ddf9ff;
+  animation-name: flurry;
+}
+@keyframes flurry {
+  from {
+    opacity: 0;
+    transform: translate(-12px, -55px);
+  }
+  50% {
+    opacity: 0.85;
+  }
+  to {
+    opacity: 0;
+    transform: translate(13px, 34px);
+  }
+}
+#menu {
+  display: flex;
+  gap: 5px;
+  justify-content: center;
+  aspect-ratio: auto;
+  align-self: stretch;
+  width: auto;
+  padding: 0 13px;
+  border-radius: 40px;
+  font-size: clamp(14px, 1.95dvh, 18px);
+  font-weight: 600;
+  background: #4b230ddd;
+  color: var(--paper);
+  white-space: nowrap;
+}
+#menu svg {
+  width: 1.2em;
+  height: 1.2em;
+}
+body:has(.diorama) #instruction {
+  background: #321303c9;
+  border-radius: 1.3em;
+  padding: 3px 0.95em;
+  max-width: 94vw;
+}
+.fleece,
+.firefly-spark {
+  pointer-events: none;
+  transform-origin: center;
+  transform-box: fill-box;
+}
+.firefly-spark {
+  animation: shine 1s alternate infinite;
+  filter: drop-shadow(0 0 4px gold);
+}
+@keyframes shine {
+  from {
+    opacity: 0.75;
+    transform: scale(0.9);
+  }
+  to {
+    transform: scale(1.15);
+  }
+}
+.fleece:has(+ .changed) {
+  animation: little-hop 0.36s ease-out;
+}
+@keyframes little-hop {
+  50% {
+    transform: translateY(-12px) rotate(4deg);
+  }
+}
+.line {
+  flex-wrap: wrap;
+}
+.postcard.trio {
+  aspect-ratio: 2;
+  background-size: 102% 306%;
+  background-origin: border-box;
+  background-repeat: no-repeat;
+}
+.shelf {
+  display: grid;
+  gap: 11px;
+  margin-top: 17px;
+}
+.story-tile {
+  --thread: #a35829;
+  --tint: #f4cd91;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  width: 100%;
+  padding: 7px 14px 7px 8px;
+  border-radius: 15px;
+  border: 1px solid var(--tint);
+  background: linear-gradient(115deg, var(--tint), #fff6df 65%);
+  box-shadow: 0 3px 5px #63280719;
+  outline: 1px dashed #86462055;
+  outline-offset: -5px;
+}
+.story-tile.season1 {
+  --thread: #547341;
+  --tint: #d8e2a7;
+}
+.story-tile.season2 {
+  --thread: #336565;
+  --tint: #b3d7cd;
+}
+.story-tile.season3 {
+  --thread: #51628e;
+  --tint: #c9dbf2;
+}
+.story-tile.here {
+  border-color: var(--thread);
+  outline-color: var(--thread);
+}
+.story-tile:focus-visible {
+  outline: 3px solid var(--thread);
+  outline-offset: 1px;
+}
+.postmark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: clamp(52px, 16vw, 75px);
+}
+.postmark .portrait {
+  width: 100%;
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 3px 2px #4b210d40);
+}
+.intro b {
+  display: block;
+  font: 800 21px/1.35 var(--song);
+  letter-spacing: 0.05em;
+  color: var(--thread);
+}
+.intro small {
+  font-size: 13px;
+}
+.pins {
+  display: flex;
+  gap: 5px;
+  margin: 6px 0 3px;
+}
+.pins i {
+  border-radius: 50%;
+  border: 1px solid var(--thread);
+  width: 7px;
+  height: 7px;
+  opacity: 0.45;
+}
+.pins .sent {
+  opacity: 1;
+  background: var(--thread);
+}
+.total {
+  font: bold 16px Georgia;
+  color: var(--thread);
+  margin-left: auto;
+}
+#panel .shelf-note {
+  margin: 16px 0 0;
+  font-size: 14px;
+}
+@media (max-aspect-ratio: 1/1) {
+  .diorama {
+    width: clamp(155vw, 137dvh, 307vw);
+    left: 50%;
+    right: auto;
+    transform: translateX(clamp(calc(-100% + 50vw), calc(0% - var(--focus)), -50vw));
+  }
+  #menu {
+    padding: 0 10px;
+    gap: 4px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 380px) {
+  nav {
+    gap: 4px;
+  }
+  .brand small {
+    letter-spacing: 0;
+  }
+  .brand img {
+    display: none;
+  }
+  #menu {
+    padding: 0 8px;
+  }
+  .story-tile {
+    gap: 6px;
+    padding-right: 10px;
+  }
+  .intro small {
+    font-size: 12px;
+  }
+}
+@media (orientation: landscape) and (max-height: 575px) {
+  #menu {
+    padding: 0 9px;
+    font-size: 12px;
+  }
+  body:has(.diorama) #instruction {
+    padding: 1px 0.8em;
+  }
 }

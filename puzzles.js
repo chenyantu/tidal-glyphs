@@ -875,10 +875,16 @@ function sceneLayout(i, compact) {
   const [bounds, x, y, size] = (compact ? tallScenes : wideScenes)[i];
   return { bounds, x, y, size };
 }
-function helperScene(i, compact) {
-  const { x, y, size } = sceneLayout(i, compact);
+function helperScene(
+  i,
+  compact,
+  actor = i,
+  sender = levels[i]?.sender,
+  layout = sceneLayout(i, compact),
+) {
+  const { x, y, size } = layout;
   if (!size) return '';
-  const [sheet, ...frames] = poses[i];
+  const [sheet, ...frames] = poses[actor];
   const art = frames.map((f, n) => `<g class="frame f${n}">${felt(sheet, f, size)}</g>`).join('');
   const spark = each(
     3,
@@ -888,7 +894,7 @@ function helperScene(i, compact) {
   return pos(
     x,
     y,
-    `<g class="helper">${shadow(size / 190)}<g class="turn">${art}</g>${spark}<rect class="listen" x="${-size / 2}" y="${-size}" width="${size}" height="${size}" rx="24" fill="transparent" role="button" tabindex="0" aria-label="听${levels[i].sender}说话"/></g>`,
+    `<g class="helper">${shadow(size / 190)}<g class="turn">${art}</g>${spark}<rect class="listen" x="${-size / 2}" y="${-size}" width="${size}" height="${size}" rx="24" fill="transparent" role="button" tabindex="0" aria-label="听${sender}说话"/></g>`,
   );
 }
 

@@ -14,26 +14,49 @@ const icons = {
 };
 const icon = (k) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${icons[k]}"/></svg>`;
-for (const k in icons) if ($('#' + k)) $('#' + k).innerHTML = icon(k);
-const key = 'tidal-glyphs-letters';
-const oldKey = 'tidal-glyphs-v1';
+for (const k in icons)
+  if ($('#' + k)) $('#' + k).innerHTML = icon(k) + (k === 'menu' ? '<span>故事</span>' : '');
+const key = 'tidal-glyphs-seasons';
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-let saved = {};
-try {
-  const previous = JSON.parse(localStorage.getItem(oldKey)) || {};
-  saved = JSON.parse(localStorage.getItem(key)) || {
-    completed: previous.completed,
-    sound: previous.sound,
-    index: 0,
-  };
-} catch {}
-const bound = (n) => (Number.isInteger(n) ? Math.min(Math.max(n, 0), levels.length) : 0);
-const opened = new Set(
-  Array.isArray(saved.opened)
-    ? saved.opened.filter((i) => Number.isInteger(i) && i >= 0 && i < levels.length)
-    : [],
-);
-let completed = Math.max(bound(saved.completed), ...Array.from(opened, (i) => i + 1)),
+function readSave(k) {
+  try {
+    return JSON.parse(localStorage.getItem(k)) || {};
+  } catch {
+    return {};
+  }
+}
+const archive = readSave(key);
+const older = readSave('tidal-glyphs-v1'),
+  letters = readSave('tidal-glyphs-letters');
+const saved = archive.chapters
+  ? archive
+  : {
+      chapter: 0,
+      sound: letters.sound ?? older.sound,
+      chapters: [{ ...letters, completed: letters.completed ?? older.completed }],
+    };
+const records = chapters.map((c, id) => {
+  const item = saved.chapters[id] || {},
+    n = c.levels.length;
+  const opened = new Set(
+    Array.isArray(item.opened) ? item.opened.filter((j) => Number.isInteger(j) && j >= 0 && j < n) : [],
+  );
+  const completed = Math.min(
+    n,
+    Math.max(
+      0,
+      Number.isInteger(item.completed) ? item.completed : 0,
+      ...Array.from(opened, (j) => j + 1),
+    ),
+  );
+  const index = Number.isInteger(item.index) ? Math.min(Math.max(item.index, 0), n - 1, completed) : 0;
+  return { completed, index, opened };
+});
+let chapter = Number.isInteger(saved.chapter) && chapters[saved.chapter] ? saved.chapter : 0;
+let current,
+  activeLevels,
+  opened,
+  completed,
   index,
   level,
   state,
@@ -44,10 +67,19 @@ let completed = Math.max(bound(saved.completed), ...Array.from(opened, (i) => i 
   sound = saved.sound !== false,
   audio;
 function save() {
+  Object.assign(records[chapter], { index, completed });
   try {
-    localStorage.setItem(key, JSON.stringify({ completed, index, sound, opened: [...opened] }));
+    localStorage.setItem(
+      key,
+      JSON.stringify({
+        chapter,
+        sound,
+        chapters: records.map((r) => ({ ...r, opened: [...r.opened] })),
+      }),
+    );
   } catch {}
 }
+
 function tone(n = 0, delay = 0, length = 0.42) {
   if (!sound) return;
   try {
@@ -93,14 +125,50 @@ function slots() {
     key.classList.toggle('guide', lastReady && key.dataset.ch === level.code[input.length]);
 }
 const narrow = matchMedia('(max-aspect-ratio: 4/5)');
+// A small inset around each tile keeps the neighbouring scene outside the viewport.
+function backdrop(c, i) {
+  const room = $('#room');
+  if (!c && !i) {
+    room.replaceChildren();
+    return;
+  }
+  const opening = !i,
+    tile = opening ? c - 1 : i - 1,
+    cols = opening ? 1 : 2;
+  const img = document.createElement('img');
+  img.alt = '';
+  img.src = opening ? openers : seasonScenery[c];
+  img.style.width = cols * 102 + '%';
+  img.style.left = -(1 + (tile % cols) * 102) + '%';
+  img.style.top = -(1 + Math.floor(tile / cols) * 102) + '%';
+  const frame = document.createElement('div');
+  frame.className = 'diorama';
+  const points = [
+    [0, 29, 26, 25, 43, 62, 48],
+    [32, 27, 40, 62, 63, 47, 51],
+    [32, 31, 22, 40, 40, 56, 32],
+    [36, 31, 50, 38, 50, 36, 48],
+  ];
+  frame.style.setProperty('--focus', points[c][i] + '%');
+  frame.append(img);
+  room.replaceChildren(frame);
+}
+function stageSize() {
+  return chapter
+    ? narrow.matches
+      ? { bounds: '100 -254 760 746', x: 480, y: -6, size: 238 }
+      : { bounds: '-236 -15 1100 500', x: -60, y: 403, size: 327 }
+    : sceneLayout(index, narrow.matches);
+}
+
 function layout() {
-  const size = sceneLayout(index, narrow.matches);
+  const size = stageSize();
   stage.setAttribute('viewBox', size.bounds);
 }
 narrow.addEventListener('change', () => {
   drag = null;
   stopCall();
-  if (index !== 0) {
+  if (level !== owls) {
     layout();
     render();
     return;
@@ -171,10 +239,10 @@ function react(celebrate) {
 }
 function render(focus, action, crossing = 0) {
   instruction();
-  const ready = assembled[index](state);
+  const ready = chapter ? level.solved(state) : assembled[index](state);
   const isNew = ready && !lastReady;
   lastReady = ready;
-  const friend = helperScene(index, narrow.matches);
+  const friend = helperScene(index, narrow.matches, level.actor ?? index, level.sender, stageSize());
   const board = level.draw(state, narrow.matches);
   stage.innerHTML = defs + textileDefs(board) + friend + board;
   stage.classList.toggle('ready', ready);
@@ -209,11 +277,17 @@ function render(focus, action, crossing = 0) {
   if (focus !== undefined)
     stage.querySelector('[data-id="' + focus + '"]')?.focus({ preventScroll: true });
 }
-function start(i) {
+function start(i, id = chapter) {
   stopCall();
   if (modal.open) modal.close();
   index = i;
-  level = levels[i];
+  chapter = id;
+  current = chapters[id];
+  activeLevels = current.levels;
+  opened = records[id].opened;
+  completed = records[id].completed;
+  level = activeLevels[i];
+  backdrop(id, i);
   hideRemark();
   lastReady = false;
   state = level.init(narrow.matches);
@@ -225,11 +299,12 @@ function start(i) {
   hint = 0;
   drag = null;
   locked = false;
-  $('#night').textContent = '第 ' + number(i) + ' 夜  /  07';
+  $('#night').textContent = current.name + ' · ' + number(i) + '/07';
   $('h1').textContent = level.title;
 
   $('#feedback').textContent = '';
-  document.body.dataset.night = i + 1;
+  document.body.dataset.night = chapter ? 'season' : i + 1;
+  document.body.dataset.journey = chapter;
   layout();
   render();
   slots();
@@ -246,24 +321,50 @@ function show(kicker, title, content) {
   modal.scrollTop = 0;
 }
 function showMenu() {
+  const count = records.reduce((sum, r) => sum + r.opened.size, 0);
   show(
-    '松 果 邮 局　·　单 人',
-    '选择关卡',
-    levels
+    '松 果 邮 局　·　' + count + ' / 28',
+    '四季故事',
+    '<div class="shelf">' +
+      chapters
+        .map((c, i) => {
+          const r = records[i],
+            num = r.opened.size;
+          return `<button data-journey="${i}" class="story-tile season${i}${chapter === i ? ' here' : ''}"><span class="postmark">${portrait(c.hero)}</span><span class="intro"><b>${c.name}</b><small>${c.blurb}</small><span class="pins">${each(7, (j) => '<i class="' + (r.opened.has(j) ? 'sent' : '') + '"></i>')}</span></span><span class="total">${num}/7</span></button>`;
+        })
+        .join('') +
+      '</div><p class="shelf-note">任选一组，从第一封信开始。</p>',
+  );
+  panel
+    .querySelectorAll('[data-journey]')
+    .forEach((b) => (b.onclick = () => showLevels(+b.dataset.journey)));
+}
+function showLevels(id) {
+  const c = chapters[id],
+    r = records[id];
+  show(
+    '第 ' + number(id) + ' 组　·　' + r.opened.size + ' / 7',
+    c.name,
+    c.levels
       .map(
         (l, i) =>
-          `<button data-level="${i}" class="level ${i === index ? 'current' : ''}" ${i > completed ? 'disabled' : ''}><b>${number(i)}</b>${l.title}<em>${opened.has(i) ? '✦' : i > completed ? '·' : '◯'}</em></button>`,
+          `<button data-level="${i}" class="level ${i === r.index ? 'current' : ''}" ${i > r.completed ? 'disabled' : ''}><b>${number(i)}</b>${l.title}<em>${r.opened.has(i) ? '✦' : i > r.completed ? '·' : '◯'}</em></button>`,
       )
-      .join(''),
+      .join('') +
+      '<button class="text-link" id="allStories">‹ 四季故事</button>' +
+      (r.opened.size === 7 ? '<button class="text-link" id="seeCard">查看明信片</button>' : ''),
   );
   panel.querySelectorAll('[data-level]').forEach(
     (b) =>
       (b.onclick = () => {
         tone();
-        start(+b.dataset.level);
+        start(+b.dataset.level, id);
       }),
   );
+  $('#allStories').onclick = showMenu;
+  if ($('#seeCard')) $('#seeCard').onclick = () => ending(id);
 }
+
 function showHint() {
   show(
     '线 索  ' + (hint + 1) + ' / 3',
@@ -295,7 +396,7 @@ modal.onclick = (e) => {
 function stampLine(current = -1) {
   return (
     '<div class="line" aria-label="信中收集的单词">' +
-    levels
+    activeLevels
       .map((l, i) =>
         opened.has(i)
           ? '<strong class="' + (current === i ? 'fresh' : '') + '">' + l.code + '</strong>'
@@ -305,10 +406,10 @@ function stampLine(current = -1) {
     '</div>'
   );
 }
-const allRead = () => opened.size === levels.length;
+const allRead = () => opened.size === activeLevels.length;
 function book() {
   show(
-    '松 果 邮 局　·　' + opened.size + ' / 7',
+    current.name + '　·　' + opened.size + ' / 7',
     '七封来信',
     stampLine() +
       '<p class="book-note">' +
@@ -316,7 +417,7 @@ function book() {
         ? '七封信都到了。翻开明信片，读读它们合写的故事。'
         : '每解一关，收下一封信。七个单词会拼成一句话。') +
       '</p>' +
-      levels
+      activeLevels
         .map(
           (l, i) =>
             '<button class="level" data-page="' +
@@ -341,32 +442,46 @@ function book() {
         opened.has(n) ? readLetter(n, true) : start(n);
       }),
   );
-  if (allRead()) $('#postcard').onclick = ending;
+  if (allRead()) $('#postcard').onclick = () => ending();
 }
 $('#book').onclick = book;
-function ending() {
+function ending(id = chapter) {
+  const c = chapters[id],
+    next = chapters[id + 1];
+  const picture =
+    id === 0
+      ? '<img class="postcard" src="assets/postcard.webp" alt="红狐狸陪四只小熊回到熊妈妈身边">'
+      : `<div role="img" aria-label="${c.translation}" class="postcard trio" style="background-image:url('${posters}');background-position:center ${(id - 1) * 50}%"></div>`;
   show(
-    '松 果 邮 局　·　七 夜 终 章',
-    '回家的路',
-    '<img class="postcard" src="assets/postcard.webp" alt="红狐狸陪四只小熊回到熊妈妈身边">' +
+    c.name + '　·　七 夜 终 章',
+    c.title,
+    picture +
       '<div class="final-line" lang="en">' +
-      sentence +
-      '</div><p>一只红狐狸带着四只小熊回了家。</p>' +
-      '<button class="primary">翻阅七封信</button><button class="text-link">回到选关</button>',
+      c.sentence +
+      '</div><p>' +
+      c.translation +
+      '</p>' +
+      '<button class="primary">' +
+      (next ? '下一组 · ' + next.name : '四季故事') +
+      '</button>' +
+      (id === chapter ? '<button class="text-link" id="review">翻阅七封信</button>' : '') +
+      '<button class="text-link" id="backLevels">回到选关</button>',
   );
-  $('.primary').onclick = book;
-  $('.text-link').onclick = showMenu;
+  $('.primary').onclick = () => (next ? start(records[id + 1].index, id + 1) : showMenu());
+  if ($('#review')) $('#review').onclick = book;
+  $('#backLevels').onclick = () => showLevels(id);
 }
+
 function readLetter(i, review = false, newlyCompleted = false) {
-  const l = levels[i],
-    last = i === levels.length - 1;
+  const l = activeLevels[i],
+    last = i === activeLevels.length - 1;
   const finished = allRead() && (last || newlyCompleted);
   const caption = review ? '返回信册' : finished ? '展开明信片' : last ? '找回漏掉的信' : '下一夜　→';
   show(
     '第 ' + number(i) + ' 封　·　' + l.sender,
     l.title,
     '<div class="letter-head">' +
-      portrait(i) +
+      portrait(l.actor ?? i) +
       '<div><div class="word" lang="en">' +
       l.code +
       '</div><div class="phrase" lang="en">' +
@@ -387,7 +502,7 @@ function readLetter(i, review = false, newlyCompleted = false) {
     if (review) book();
     else if (finished) ending();
     else if (!last) start(i + 1);
-    else start(levels.findIndex((_, j) => !opened.has(j)));
+    else start(activeLevels.findIndex((_, j) => !opened.has(j)));
   };
   if (review) $('.text-link').onclick = () => start(i);
 }
@@ -421,7 +536,7 @@ function enter(ch) {
   b.classList.add('press');
   setTimeout(() => b.classList.remove('press'), 135);
   if (input.length < level.code.length) return;
-  if (level.pending && !assembled[index](state)) {
+  if (level.pending && !lastReady) {
     input = '';
     slots();
     $('#feedback').textContent = level.pending;
@@ -438,10 +553,10 @@ function enter(ch) {
   slots();
   $('#slots').classList.add('shake');
   $('#feedback').textContent = '印章没对上，再试一次';
-  const previousIndex = index;
+  const previousLevel = level;
   setTimeout(() => {
     $('#slots').classList.remove('shake');
-    if (index === previousIndex && locked) {
+    if (level === previousLevel && locked) {
       input = '';
       locked = false;
       slots();
@@ -472,9 +587,9 @@ function tap(i, keyboard = false) {
 
     return;
   }
-  if (index === 0 && i === 3 && !lastReady) say();
+  if (level === owls && i === 3 && !lastReady) say();
   if (level === finale && state.notice) return;
-  tone(2 + (i % 6));
+  tone(level.sound ? level.sound(i) : 2 + (i % 6));
 }
 const localPoint = (e) =>
   new DOMPoint(e.clientX, e.clientY).matrixTransform(stage.getScreenCTM().inverse());
@@ -586,4 +701,4 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.key === 'Escape') showMenu();
 });
-start(Math.min(bound(saved.index), completed, levels.length - 1));
+start(records[chapter].index);
