@@ -1342,3 +1342,190 @@ body:has(.diorama) #instruction {
     padding: 1px 0.8em;
   }
 }
+
+/* The workbench replaces the keyboard until the mechanism is solved. */
+body[data-play='logic'] :is(#keys, .code) {
+  display: none;
+}
+body[data-play='logic'] #stage {
+  height: 57%;
+  top: 49%;
+}
+body[data-play='logic'] #instruction {
+  background: #351807cc;
+  padding: 3px 0.9em;
+  border-radius: 18px;
+  max-width: 96vw;
+  text-wrap: balance;
+}
+#bench {
+  pointer-events: auto;
+  max-width: 95vw;
+  text-align: center;
+}
+#detail {
+  font-size: clamp(14px, 2.1dvh, 18px);
+  font-weight: 500;
+  line-height: 1.4;
+  color: #fff4d4;
+  letter-spacing: 0.045em;
+  background: #361708cc;
+  padding: 0.38em 1em;
+  border-radius: 18px;
+  box-shadow: 0 3px 8px #34160426;
+  width: fit-content;
+  max-width: min(92vw, 720px);
+  margin: 0 auto 1.3dvh;
+  text-wrap: balance;
+}
+.tools {
+  width: min(92vw, 61dvh, 575px);
+  display: grid;
+  align-items: stretch;
+  grid-template-columns: 1fr 1.24fr 1fr;
+  gap: clamp(6px, 1.5dvh, 14px);
+  margin: auto;
+  font-size: clamp(14px, 2.22dvh, 21px);
+  color: #471f0e;
+}
+.tools button {
+  min-height: clamp(45px, 8dvh, 74px);
+  font-weight: 650;
+  border-radius: 16px;
+  color: #52260c;
+  background: linear-gradient(#ffe4ad, #edb879);
+  box-shadow:
+    inset 0 1px 2px #fff6d6,
+    0 4px #9e5422,
+    0 6px 10px #36150680;
+  outline: 1px dashed #ab642a;
+  outline-offset: -5px;
+}
+.tools :disabled {
+  filter: saturate(0.52);
+  color: #91603c;
+  cursor: default;
+}
+.tools #score {
+  background: #50260eea;
+  color: #ffedc8;
+  outline-color: #f1c382a1;
+  box-shadow:
+    0 4px #351a0a,
+    0 6px 8px #36150666;
+}
+.tools :focus-visible {
+  outline: 3px solid #ffba4e;
+  outline-offset: 1px;
+}
+#score small {
+  display: block;
+  font-size: 0.74em;
+  line-height: 1.5;
+  color: #ffd28a;
+  letter-spacing: 0.01em;
+}
+#undo span {
+  font-size: 1.14em;
+}
+#dealNo {
+  font: bold 0.9em Georgia;
+}
+.modes {
+  display: flex;
+  background: #ebce9d83;
+  border-radius: 24px;
+  padding: 4px;
+  width: 85%;
+  margin: auto;
+  box-shadow: inset 0 1px 4px #5124053b;
+}
+.modes button {
+  width: 50%;
+  border-radius: 30px;
+  letter-spacing: 0.1em;
+  font-weight: 600;
+  padding: 7px 0;
+}
+.modes [aria-pressed='true'] {
+  background: #8b3e1b;
+  color: #fff1cf;
+  box-shadow: 0 2px 3px #763b1c42;
+}
+.reward {
+  color: #8f481b;
+  font-weight: bold;
+  margin-top: 12px;
+  border-radius: 12px;
+  background: #f2c57966;
+  padding: 7px;
+  font-size: 14px;
+}
+@media (max-aspect-ratio: 1/1) {
+  body[data-play='logic'] #stage {
+    top: 49%;
+    height: 52%;
+  }
+  .tools {
+    width: min(92vw, 510px);
+  }
+  #detail {
+    font-size: clamp(13px, 3.5vw, 17px);
+    letter-spacing: 0;
+  }
+}
+@media (max-aspect-ratio: 4/5) {
+  body[data-play='logic'] #stage {
+    height: 52%;
+    width: 99vw;
+    top: 49%;
+  }
+}
+@media (max-height: 700px) and (orientation: portrait) {
+  body[data-play='logic'] #stage {
+    height: 48%;
+    top: 49%;
+  }
+  .tools button {
+    min-height: 45px;
+  }
+  #detail {
+    font-size: 12px;
+    margin-bottom: 7px;
+  }
+}
+@media (orientation: landscape) and (max-height: 575px) {
+  body[data-play='logic'] #stage {
+    height: 51%;
+    top: 47%;
+  }
+  body[data-play='logic'] #instruction {
+    font-size: 12px;
+    margin: 0;
+    padding: 1px 0.8em;
+  }
+  #bench {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  #bench[hidden] {
+    display: none;
+  }
+  .tools {
+    width: 42vw;
+    font-size: 12px;
+    gap: 6px;
+  }
+  .tools button {
+    min-height: 40px;
+    border-radius: 11px;
+  }
+  #detail {
+    max-width: 43vw;
+    font-size: 12px;
+    letter-spacing: 0;
+    margin: 0;
+    padding: 4px 11px;
+  }
+}

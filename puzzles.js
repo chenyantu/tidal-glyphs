@@ -253,7 +253,7 @@ const lamps = {
               (sun ? '星灯' : '月灯') + (i + 1) + (on ? '，亮' : '，暗'),
               box(-86, -46, 172, 353, 20, 'transparent', 'none'),
             ) +
-            (on && sun ? patchLetter(0, 417 - y, this.code[i / 2], 100) : ''),
+            (!this.hideCode && on && sun ? patchLetter(0, 417 - y, this.code[i / 2], 100) : ''),
         );
       })
     );
@@ -691,7 +691,7 @@ const beam = {
           .join('') +
         reflectors
           .map(([u, v], i) => {
-            const canTurn = (i === 0 || i === 4) && a[i] === 1;
+            const canTurn = this.all || ((i === 0 || i === 4) && a[i] === 1);
             const mirror = pos(
               0,
               0,
@@ -703,10 +703,12 @@ const beam = {
               v * 92,
               (canTurn ? disc(0, 0, 56, 'url(#light)') + disc(0, 0, 40, '#673718', '#ffcf5f', 7) : '') +
                 mirror +
-                (i === 0 || i === 4
+                (this.all || i === 0 || i === 4
                   ? control(
                       i,
-                      (canTurn ? '转动' : '已接好') + (i === 0 ? '中间' : '右下') + '的镜子',
+                      this.all
+                        ? '转动镜子 ' + (i + 1)
+                        : (canTurn ? '转动' : '已接好') + (i === 0 ? '中间' : '右下') + '的镜子',
                       disc(0, 0, 45, 'transparent'),
                     )
                   : ''),

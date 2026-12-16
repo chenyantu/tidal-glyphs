@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const source = (name) => fs.readFileSync(path.join(__dirname, '..', name + '.js'), 'utf8');
-const script = source('puzzles') + '\n' + source('seasons');
+const script = source('puzzles') + '\n' + source('seasons') + '\n' + source('logic');
 new Function(script + '\n' + source('game'));
 const { chapters, portrait, helperScene, textileDefs, seasonScenery } = new Function(
   script + '\nreturn {chapters,portrait,helperScene,textileDefs,seasonScenery}',
@@ -101,6 +101,7 @@ const loadSave = () =>
 const old = loadSave();
 assert.equal(old.sound, false);
 assert.deepEqual(old.chapters[0], { index: 3, completed: 4, opened: [0, 1, 2, 3] });
+assert.equal(old.mode, 'logic');
 assert.equal(old.chapters[2].completed, 0);
 old.chapter = 2;
 old.chapters[2] = { index: 2, completed: 2, opened: [0, 1] };

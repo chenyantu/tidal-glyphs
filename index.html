@@ -10,7 +10,7 @@
       content="松果邮局的四季故事。四组毛绒单人解谜，二十八封来信，四张藏着故事的明信片。"
     />
     <link rel="icon" href="assets/post.svg" />
-    <link rel="stylesheet" href="style.css?v=seasons1" />
+    <link rel="stylesheet" href="style.css?v=logic1" />
   </head>
   <body>
     <div id="room"></div>
@@ -40,6 +40,14 @@
         aria-label="谜题画面"
       ></svg>
       <div class="dock">
+        <section id="bench" aria-label="推理工具" hidden>
+          <p id="detail"></p>
+          <div class="tools">
+            <button id="undo" title="撤回一步"><span aria-hidden="true">↶</span> 撤回</button>
+            <button id="score" title="查看金邮戳规则"></button>
+            <button id="deal" title="换一个布局并重新开始">换局 <span id="dealNo"></span></button>
+          </div>
+        </section>
         <div id="feedback" role="status"></div>
         <div class="code">
           <div id="slots" aria-live="polite"></div>
@@ -52,8 +60,9 @@
       <button id="close" aria-label="关闭"></button>
       <div id="panel"></div>
     </dialog>
-    <script src="puzzles.js?v=seasons1"></script>
-    <script src="seasons.js?v=seasons1"></script>
-    <script src="game.js?v=seasons1"></script>
+    <script src="puzzles.js?v=logic1"></script>
+    <script src="seasons.js?v=logic1"></script>
+    <script src="logic.js?v=logic1"></script>
+    <script src="game.js?v=logic1"></script>
   </body>
 </html>

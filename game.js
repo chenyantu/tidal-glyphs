@@ -53,6 +53,18 @@ const records = chapters.map((c, id) => {
   return { completed, index, opened };
 });
 let chapter = Number.isInteger(saved.chapter) && chapters[saved.chapter] ? saved.chapter : 0;
+let mode = saved.mode === 'easy' ? 'easy' : 'logic';
+const medals = Array.from({ length: 28 }, (_, i) =>
+  Number.isInteger(saved.medals?.[i]) ? saved.medals[i] & 7 : 0,
+);
+const deals = Array.from({ length: 28 }, (_, i) =>
+  [1, 2].includes(saved.deals?.[i]) ? saved.deals[i] : 0,
+);
+let past = [],
+  consulted = false;
+const nightId = () => chapter * 7 + index;
+const starLine = (i) => each(3, (j) => (medals[i] & (1 << j) ? '★' : '☆'));
+const gilded = () => state.steps <= level.goal && !consulted;
 let current,
   activeLevels,
   opened,
@@ -73,6 +85,9 @@ function save() {
       key,
       JSON.stringify({
         chapter,
+        mode,
+        medals,
+        deals,
         sound,
         chapters: records.map((r) => ({ ...r, opened: [...r.opened] })),
       }),
@@ -122,7 +137,10 @@ function slots() {
   );
   $('#erase').disabled = !input || locked;
   for (const key of document.querySelectorAll('[data-ch]'))
-    key.classList.toggle('guide', lastReady && key.dataset.ch === level.code[input.length]);
+    key.classList.toggle(
+      'guide',
+      !level.logic && lastReady && key.dataset.ch === level.code[input.length],
+    );
 }
 const narrow = matchMedia('(max-aspect-ratio: 4/5)');
 // A small inset around each tile keeps the neighbouring scene outside the viewport.
@@ -154,7 +172,8 @@ function backdrop(c, i) {
   room.replaceChildren(frame);
 }
 function stageSize() {
-  return chapter
+  if (level.logic && level.layout) return { bounds: '60 -6 840 478', size: 0 };
+  return chapter || level.logic
     ? narrow.matches
       ? { bounds: '100 -254 760 746', x: 480, y: -6, size: 238 }
       : { bounds: '-236 -15 1100 500', x: -60, y: 403, size: 327 }
@@ -214,6 +233,22 @@ function callSong() {
   }
   callTimer = setTimeout(play, 340);
 }
+function toolsForNight(ready) {
+  const visible = level.logic && !ready;
+  document.body.dataset.play = visible ? 'logic' : 'letters';
+  $('#bench').hidden = !visible;
+  if (!visible) return;
+  $('#undo').disabled = past.length === 0;
+  $('#dealNo').textContent =
+    deals[nightId()] + 1 + '/3' + ((medals[nightId()] >> deals[nightId()]) & 1 ? ' ★' : '');
+  $('#detail').textContent = level.detail(state.v);
+  $('#score').innerHTML =
+    '<b>' +
+    state.steps +
+    ' 步</b><small>' +
+    (consulted ? '已看解法' : (gilded() ? '★ ' : '☆ ') + '金邮戳 ≤ ' + level.goal + ' 步') +
+    '</small>';
+}
 function instruction() {
   $('#instruction').textContent = level.prompt ? level.prompt(state) : level.instruction;
 }
@@ -239,7 +274,8 @@ function react(celebrate) {
 }
 function render(focus, action, crossing = 0) {
   instruction();
-  const ready = chapter ? level.solved(state) : assembled[index](state);
+  const ready = chapter || level.logic ? level.solved(state) : assembled[index](state);
+  toolsForNight(ready);
   const isNew = ready && !lastReady;
   lastReady = ready;
   const friend = helperScene(index, narrow.matches, level.actor ?? index, level.sender, stageSize());
@@ -277,7 +313,7 @@ function render(focus, action, crossing = 0) {
   if (focus !== undefined)
     stage.querySelector('[data-id="' + focus + '"]')?.focus({ preventScroll: true });
 }
-function start(i, id = chapter) {
+function start(i, id = chapter, keepHint = false) {
   stopCall();
   if (modal.open) modal.close();
   index = i;
@@ -286,7 +322,9 @@ function start(i, id = chapter) {
   activeLevels = current.levels;
   opened = records[id].opened;
   completed = records[id].completed;
-  level = activeLevels[i];
+  level = mode === 'logic' ? makeChallenge(id, i, deals[nightId()]) : activeLevels[i];
+  past = [];
+  if (!keepHint) consulted = false;
   backdrop(id, i);
   hideRemark();
   lastReady = false;
@@ -303,7 +341,7 @@ function start(i, id = chapter) {
   $('h1').textContent = level.title;
 
   $('#feedback').textContent = '';
-  document.body.dataset.night = chapter ? 'season' : i + 1;
+  document.body.dataset.night = chapter || level.logic ? 'season' : i + 1;
   document.body.dataset.journey = chapter;
   layout();
   render();
@@ -325,7 +363,12 @@ function showMenu() {
   show(
     '松 果 邮 局　·　' + count + ' / 28',
     '四季故事',
-    '<div class="shelf">' +
+    '<div class="modes"><button id="logicMode" aria-pressed="' +
+      (mode === 'logic') +
+      '">推理</button><button id="easyMode" aria-pressed="' +
+      (mode === 'easy') +
+      '">轻松</button></div>' +
+      '<div class="shelf">' +
       chapters
         .map((c, i) => {
           const r = records[i],
@@ -333,8 +376,20 @@ function showMenu() {
           return `<button data-journey="${i}" class="story-tile season${i}${chapter === i ? ' here' : ''}"><span class="postmark">${portrait(c.hero)}</span><span class="intro"><b>${c.name}</b><small>${c.blurb}</small><span class="pins">${each(7, (j) => '<i class="' + (r.opened.has(j) ? 'sent' : '') + '"></i>')}</span></span><span class="total">${num}/7</span></button>`;
         })
         .join('') +
-      '</div><p class="shelf-note">任选一组，从第一封信开始。</p>',
+      '</div><p class="shelf-note">' +
+      (mode === 'logic'
+        ? '★ ' + medals.filter(Boolean).length + ' / 28 关获金邮戳　·　每关可换三局'
+        : '独立机关与发光木键引导') +
+      '<br>切换玩法会重开当前关，信册进度共享。</p>',
   );
+  function switchMode(next) {
+    if (mode === next) return;
+    mode = next;
+    start(index);
+    showMenu();
+  }
+  $('#logicMode').onclick = () => switchMode('logic');
+  $('#easyMode').onclick = () => switchMode('easy');
   panel
     .querySelectorAll('[data-journey]')
     .forEach((b) => (b.onclick = () => showLevels(+b.dataset.journey)));
@@ -348,7 +403,7 @@ function showLevels(id) {
     c.levels
       .map(
         (l, i) =>
-          `<button data-level="${i}" class="level ${i === r.index ? 'current' : ''}" ${i > r.completed ? 'disabled' : ''}><b>${number(i)}</b>${l.title}<em>${r.opened.has(i) ? '✦' : i > r.completed ? '·' : '◯'}</em></button>`,
+          `<button data-level="${i}" class="level ${i === r.index ? 'current' : ''}" ${i > r.completed ? 'disabled' : ''}><b>${number(i)}</b>${l.title}<em>${mode === 'logic' && medals[id * 7 + i] ? starLine(id * 7 + i) : r.opened.has(i) ? '✦' : i > r.completed ? '·' : '◯'}</em></button>`,
       )
       .join('') +
       '<button class="text-link" id="allStories">‹ 四季故事</button>' +
@@ -365,11 +420,46 @@ function showLevels(id) {
   if ($('#seeCard')) $('#seeCard').onclick = () => ending(id);
 }
 
+$('#undo').onclick = () => {
+  if (!level.logic || !past.length || lastReady) return;
+  state = past.pop();
+  render();
+  tone(-3);
+};
+$('#deal').onclick = () => {
+  const id = nightId();
+  deals[id] = (deals[id] + 1) % 3;
+  start(index);
+  tone(5);
+};
+$('#score').onclick = () => {
+  show(
+    '推 理　·　第 ' + (deals[nightId()] + 1) + ' 局',
+    '金邮戳',
+    '<p>用 ' +
+      level.goal +
+      ' 步以内解开机关，就能盖上金邮戳。超出步数也可以收信。</p><p>每次有效点击算一步，撤回会退还步数。前两条提示可以放心看。查看完整解法后，本次只收信。</p><p>每关有三局。换局会重新开局，保留已收集的邮戳。任一局拿到金邮戳就算收集成功。选关里的三颗星会分别记录三局的成绩。</p><button class="primary">继续解谜</button>',
+  );
+  $('.primary').onclick = () => modal.close();
+};
 function showHint() {
+  if (level.logic && lastReady) {
+    show(
+      '机 关 已 解 开',
+      level.title,
+      '<p>按从左到右的顺序，在木键上拼出 ' +
+        level.code +
+        '。按错可以退格。</p><button class="primary">继续拼词</button>',
+    );
+    $('.primary').onclick = () => modal.close();
+    return;
+  }
+  if (level.logic && hint === 2) consulted = true;
+  if (level.logic) toolsForNight(lastReady);
   show(
     '线 索  ' + (hint + 1) + ' / 3',
     level.title,
-    `<p>${level.hints[hint]}</p><button class="primary">${hint === 2 ? '回到谜题' : '再看一条'}</button>`,
+    `<p>${level.hints[hint]}</p><button class="primary">${hint === 2 ? '回到谜题' : hint === 1 && level.logic ? '查看解法（本次不获金邮戳）' : '再看一条'}</button>`,
   );
   $('.primary').onclick = () => {
     if (hint === 2) modal.close();
@@ -382,7 +472,7 @@ function showHint() {
 $('#menu').onclick = showMenu;
 $('#close').onclick = () => modal.close();
 $('#reset').onclick = () => {
-  start(index);
+  start(index, chapter, true);
   tone(-3);
 };
 $('#hint').onclick = showHint;
@@ -492,11 +582,24 @@ function readLetter(i, review = false, newlyCompleted = false) {
       '<p class="message">' +
       l.story +
       '</p>' +
+      (level.logic && !review
+        ? '<div class="reward">' +
+          (gilded() ? '★ 金邮戳' : '✦ 已收信') +
+          '　' +
+          state.steps +
+          ' 步　·　第 ' +
+          (deals[nightId()] + 1) +
+          ' 局</div>'
+        : '') +
       stampLine(i) +
       '<button class="primary">' +
       caption +
       '</button>' +
-      (review ? '<button class="text-link">再玩这关</button>' : ''),
+      (review
+        ? '<button class="text-link">再玩这关</button>'
+        : level.logic
+          ? '<button class="text-link" id="again">再玩一局</button>'
+          : ''),
   );
   $('.primary').onclick = () => {
     if (review) book();
@@ -504,18 +607,20 @@ function readLetter(i, review = false, newlyCompleted = false) {
     else if (!last) start(i + 1);
     else start(activeLevels.findIndex((_, j) => !opened.has(j)));
   };
+  if (!review && level.logic) $('#again').onclick = () => $('#deal').onclick();
   if (review) $('.text-link').onclick = () => start(i);
 }
 function success() {
   const firstRead = !opened.has(index);
   completed = Math.max(completed, index + 1);
   opened.add(index);
+  if (level.logic && gilded()) medals[nightId()] |= 1 << deals[nightId()];
   save();
   [0, 4, 7, 12, 16].forEach((n, i) => tone(n, i * 0.11, 1.1));
   readLetter(index, false, firstRead);
 }
 function enter(ch) {
-  if (locked || modal.open) return;
+  if (locked || modal.open || (level.logic && !lastReady)) return;
   hideRemark();
   $('#feedback').textContent = '';
   if (ch === 'back') {
@@ -525,7 +630,7 @@ function enter(ch) {
     return;
   }
   if (!level.keys.includes(ch)) return;
-  if (lastReady && level.code[input.length] !== ch) {
+  if (!level.logic && lastReady && level.code[input.length] !== ch) {
     $('#feedback').textContent = '试试发光的木键';
     return;
   }
@@ -574,10 +679,32 @@ function tap(i, keyboard = false) {
     clearTimeout(callTimer);
   }
   const crossing = level === finale && i === 4 ? state.pick : 0;
+  if (level.logic && lastReady) return;
+  const before = level.logic ? { ...state, note: '' } : null;
   level.tap(state, i);
+  if (before && state.steps > before.steps) past.push(before);
   hideRemark();
   render(keyboard ? i : undefined, i, crossing);
 
+  if (before && state.steps > before.steps && !lastReady && !reduced.matches) {
+    const pieces = stage.querySelectorAll('[data-piece]');
+    for (const el of pieces) {
+      const id = Number(el.dataset.piece);
+      const previous = before.v.indexOf(id),
+        next = state.v.indexOf(id);
+      if (previous >= 0 && next >= 0 && previous !== next) {
+        const dx = (previous - next) * Number(el.dataset.stride);
+        el.animate?.(
+          [
+            { transform: 'translate(' + dx + 'px,0)' },
+            { transform: 'translate(' + dx / 2 + 'px,' + (previous < next ? -18 : 10) + 'px)' },
+            { transform: 'translate(0,0)' },
+          ],
+          { duration: 235, easing: 'ease-out' },
+        );
+      }
+    }
+  }
   if (level === whale) {
     if (i === 5) {
       callSong();
@@ -658,6 +785,11 @@ stage.onlostpointercapture = (e) => {
 };
 document.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || modal.open || drag) return;
+  if (level.logic && !lastReady && e.key === 'Backspace') {
+    e.preventDefault();
+    $('#undo').onclick();
+    return;
+  }
   if (e.target.closest('.helper') && (e.key === 'Enter' || e.key === ' ')) {
     e.preventDefault();
     say();
